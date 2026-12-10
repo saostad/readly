@@ -57,13 +57,13 @@ torch beam search. It runs in the reference env, from the repo root:
 
 ## Put the voice on a phone
 
-The app downloads `pocket-farsi-v1.onnx` itself from Hugging Face
+The app downloads `pocket-farsi-v2.onnx` itself from Hugging Face
 (`saostad/readly-voices`), like any other voice. For testing a new export,
 copy the file by hand instead. From this directory, with a debug build
 installed (so `run-as` works):
 
 ```
-adb push out/pocket-farsi-v1.onnx /data/local/tmp/
-adb shell run-as app.readly sh -c 'mkdir -p no_backup/voices/pocket-farsi-v1 && cp /data/local/tmp/pocket-farsi-v1.onnx no_backup/voices/pocket-farsi-v1/ && touch no_backup/voices/pocket-farsi-v1/.complete'
-adb shell rm /data/local/tmp/pocket-farsi-v1.onnx
+adb push out/pocket-farsi-v2.onnx /data/local/tmp/
+adb shell run-as app.readly sh -c 'mkdir -p no_backup/voices/pocket-farsi-v2 && cp /data/local/tmp/pocket-farsi-v2.onnx no_backup/voices/pocket-farsi-v2/ && touch no_backup/voices/pocket-farsi-v2/.complete'
+adb shell rm /data/local/tmp/pocket-farsi-v2.onnx
 ```

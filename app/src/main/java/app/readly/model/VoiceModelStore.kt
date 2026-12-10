@@ -87,6 +87,22 @@ class VoiceModelStore(
          */
         fun anyInstalled(base: File): Boolean = installedIds(base).isNotEmpty()
 
+        /**
+         * Deletes voices removed from the catalog ([VoiceCatalog.RETIRED_DIRS]) under
+         * [base], with any half-finished download. Returns the names removed; throws
+         * when files remain.
+         */
+        fun deleteRetired(base: File): List<String> {
+            val removed = VoiceCatalog.RETIRED_DIRS.flatMap { listOf(it, "$it.tmp") }
+                .filter { File(base, it).exists() }
+            for (name in removed) {
+                if (!File(base, name).deleteRecursively()) {
+                    throw IOException("Couldn't remove the retired voice folder $name")
+                }
+            }
+            return removed
+        }
+
         /** File-level install check, shared by [VoiceModelStore.isInstalled]. */
         internal fun isPackInstalled(base: File, pack: VoicePack): Boolean {
             val dir = File(base, pack.topDir)

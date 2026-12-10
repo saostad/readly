@@ -29,7 +29,7 @@ object SmartVoice {
 
     /**
      * Quality rank for [pack] (higher is better): Tiny Ava > Pocket Farsi v2 >
-     * v1 > Kokoro Full > Supertonic 3 > Kokoro Compact > Supertonic 2 >
+     * Kokoro Full > Supertonic 3 > Kokoro Compact > Supertonic 2 >
      * Piper HD > Standard > Low > Tiny > Piper Compact (any int8) > Kitten.
      * Tiny Ava and Pocket only read Persian, so their top ranks just make
      * them the preferred Persian voices (with Tiny Ava as default).
@@ -38,7 +38,6 @@ object SmartVoice {
         when (pack.id) {
             "tiny-ava" -> return 12
             "pocket-farsi-v2" -> return 11
-            "pocket-farsi-v1" -> return 10
             "kokoro-en" -> return 9
             "supertonic-3" -> return 8
             "kokoro-en-compact" -> return 7
@@ -60,7 +59,7 @@ object SmartVoice {
 
     /**
      * Recommended download for 2-letter [lang]: Tiny Ava for Persian
-     * (falling back to Pocket Farsi v2 / v1 when unlisted), else the first
+     * (falling back to Pocket Farsi v2 when unlisted), else the first
      * Piper voice A–Z for that language, as Compact when it has one, else
      * Standard, else its smallest pack (so Ask can show a size). When no
      * Piper voice covers [lang] but Supertonic 3 does, recommends Supertonic 3.
@@ -72,7 +71,6 @@ object SmartVoice {
         if (lang == "fa") {
             downloadable.find { it.id == "tiny-ava" }?.let { return it }
             downloadable.find { it.id == "pocket-farsi-v2" }?.let { return it }
-            downloadable.find { it.id == "pocket-farsi-v1" }?.let { return it }
         }
         val piper = downloadable.filter { it.family == VoiceFamily.PIPER && lang in it.languages() }
         if (piper.isNotEmpty()) {

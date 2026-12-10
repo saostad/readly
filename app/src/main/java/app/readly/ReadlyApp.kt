@@ -12,6 +12,7 @@ import app.readly.input.sites.SiteCatalog
 import app.readly.input.sites.SiteCatalogStore
 import app.readly.input.sites.SiteUpdateCoordinator
 import app.readly.model.VoiceCatalog
+import app.readly.model.VoiceModelStore
 import app.readly.playback.ReaderService
 import app.readly.text.EnglishNormalizer
 import app.readly.text.NormalizerLog
@@ -54,6 +55,18 @@ class ReadlyApp : Application() {
         }
         // Before any activity or service touches the catalog.
         VoiceCatalog.ensureLoaded(this)
+        ioExecutor.execute {
+            try {
+                val removed = VoiceModelStore.deleteRetired(File(noBackupFilesDir, "voices"))
+                if (removed.isNotEmpty()) Log.i("Readly", "Removed retired voices: $removed")
+            } catch (e: Exception) {
+                // Retried on the next start.
+                Log.e("Readly", "Couldn't remove retired voices", e)
+                android.os.Handler(mainLooper).post {
+                    android.widget.Toast.makeText(this, R.string.retired_voice_delete_failed, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         // Initializes the shared rule store and runs one throttled automatic
         // check, all on readly-sites; returns immediately.
         siteRules.ensureStarted()

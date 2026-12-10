@@ -233,11 +233,9 @@ class SmartVoiceTest {
     fun recommendedPack_fa_returnsTinyAvaAndFallsBackThroughPocketToPiper() {
         val tinyAva = pack("tiny-ava")
         val v2 = pack("pocket-farsi-v2")
-        val v1 = pack("pocket-farsi-v1")
         val piper = pack("piper-fa_IR-amir-medium")
         assertEquals("tiny-ava", SmartVoice.recommendedPack("fa")!!.id)
-        assertEquals(v2, SmartVoice.recommendedPack("fa", listOf(piper, v1, v2)))
-        assertEquals(v1, SmartVoice.recommendedPack("fa", listOf(piper, v1)))
+        assertEquals(v2, SmartVoice.recommendedPack("fa", listOf(piper, v2)))
         assertEquals(piper, SmartVoice.recommendedPack("fa", listOf(piper)))
         assertEquals(tinyAva, SmartVoice.recommendedPack("fa", listOf(piper, v2, tinyAva)))
     }
@@ -252,21 +250,16 @@ class SmartVoiceTest {
 
     @Test
     fun pick_prefersTinyAvaOverPocketOverPersianPiper() {
-        val installed = listOf(pack("piper-fa_IR-amir-medium"), pack("pocket-farsi-v1"))
+        val installed = listOf(pack("piper-fa_IR-amir-medium"), pack("pocket-farsi-v2"))
         assertEquals(
-            SmartVoice.Choice.Use(pack("pocket-farsi-v1")),
+            SmartVoice.Choice.Use(pack("pocket-farsi-v2")),
             SmartVoice.pick("fa", installed, null, emptyMap(), true),
         )
         assertTrue(SmartVoice.rank(pack("tiny-ava")) > SmartVoice.rank(pack("pocket-farsi-v2")))
-        assertTrue(SmartVoice.rank(pack("pocket-farsi-v2")) > SmartVoice.rank(pack("pocket-farsi-v1")))
-        assertTrue(SmartVoice.rank(pack("pocket-farsi-v1")) > SmartVoice.rank(pack("kokoro-en")))
+        assertTrue(SmartVoice.rank(pack("pocket-farsi-v2")) > SmartVoice.rank(pack("kokoro-en")))
         assertEquals(
             SmartVoice.Choice.Use(pack("tiny-ava")),
             SmartVoice.pick("fa", listOf(pack("pocket-farsi-v2"), pack("tiny-ava")), null, emptyMap(), true),
-        )
-        assertEquals(
-            SmartVoice.Choice.Use(pack("pocket-farsi-v2")),
-            SmartVoice.pick("fa", listOf(pack("pocket-farsi-v1"), pack("pocket-farsi-v2")), null, emptyMap(), true),
         )
     }
 
@@ -306,7 +299,7 @@ class SmartVoiceTest {
         // Any other installed voice reads fine without the main voice.
         assertFalse(
             SmartVoice.needsMissingMain(
-                SmartVoice.Choice.Use(pack("pocket-farsi-v1")), main, false,
+                SmartVoice.Choice.Use(pack("pocket-farsi-v2")), main, false,
             ),
         )
     }
@@ -315,7 +308,7 @@ class SmartVoiceTest {
     fun needsMissingMain_neverForAskOrAutoDownload() {
         val main = pack("supertonic-2")
         assertFalse(
-            SmartVoice.needsMissingMain(SmartVoice.Choice.Ask(pack("pocket-farsi-v1")), main, false),
+            SmartVoice.needsMissingMain(SmartVoice.Choice.Ask(pack("pocket-farsi-v2")), main, false),
         )
         assertFalse(
             SmartVoice.needsMissingMain(

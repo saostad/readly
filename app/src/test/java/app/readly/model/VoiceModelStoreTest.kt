@@ -85,19 +85,6 @@ class VoiceModelStoreTest {
     }
 
     @Test
-    fun isInstalled_pocketPack_needsOnlyOnnxAndMarker() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
-        val base = temp.newFolder("voices")
-        touch(base, "pocket-farsi-v1/pocket-farsi-v1.onnx")
-        val store = VoiceModelStore(pocket, base, { _, _ -> error("must not download") })
-
-        assertFalse(store.isInstalled())
-        touch(base, "pocket-farsi-v1/.complete")
-        assertTrue(store.isInstalled())
-        assertEquals(File(base, "pocket-farsi-v1"), store.modelDir)
-    }
-
-    @Test
     fun install_nonDownloadablePack_throwsCopyByHandMessage() {
         // No catalog pack is non-downloadable now; a future pack without a host
         // keeps the copy-by-hand message.
@@ -118,20 +105,6 @@ class VoiceModelStoreTest {
     }
 
     @Test
-    fun pocketPack_isDownloadableFromHuggingFace() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
-        assertTrue(pocket.downloadable)
-        assertEquals(
-            "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v1/pocket-farsi-v1.onnx",
-            pocket.url,
-        )
-        assertEquals(
-            "3f3322396a6f8a65e970438f0a58b146e90cd49283cf8c46cef7f3f877cdca30",
-            pocket.sha256,
-        )
-    }
-
-    @Test
     fun isInstalled_pocketV2Pack_needsOnlyOnnxAndMarker() {
         val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val base = temp.newFolder("voices")
@@ -146,7 +119,7 @@ class VoiceModelStoreTest {
 
     @Test
     fun install_singleFile_success_writesModelAndMarker() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = "fake-onnx-model".toByteArray()
         val base = temp.newFolder("voices")
         val store = VoiceModelStore(pocket, base, fakeOpener(bytes), sha256(bytes), bytes.size.toLong())
@@ -156,16 +129,16 @@ class VoiceModelStoreTest {
         store.install(progress = { stage, _, _ -> stages.add(stage) }, cancelled = { false })
 
         assertTrue(store.isInstalled())
-        assertEquals("fake-onnx-model", File(base, "pocket-farsi-v1/pocket-farsi-v1.onnx").readText())
-        assertTrue(File(base, "pocket-farsi-v1/.complete").isFile)
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertEquals("fake-onnx-model", File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readText())
+        assertTrue(File(base, "pocket-farsi-v2/.complete").isFile)
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertTrue(stages.contains(InstallStage.DOWNLOADING))
         assertTrue(stages.contains(InstallStage.VERIFYING))
     }
 
     @Test
     fun install_singleFile_wrongHash_throwsCorruptedAndCleansUp() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = "fake-onnx-model".toByteArray()
         val actual = sha256(bytes)
         val wrong = (if (actual[0] == '0') "1" else "0") + actual.substring(1)
@@ -178,13 +151,13 @@ class VoiceModelStoreTest {
         } catch (e: IOException) {
             assertEquals("Voice download is corrupted: expected SHA-256 $wrong, got $actual", e.message)
         }
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
     @Test
     fun install_singleFile_truncated_throwsIncompleteAndCleansUp() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = "fake-onnx-model".toByteArray()
         val base = temp.newFolder("voices")
         val store = VoiceModelStore(
@@ -200,13 +173,13 @@ class VoiceModelStoreTest {
                 e.message,
             )
         }
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
     @Test
     fun install_singleFile_http404_includesStatusAndUrl() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val base = temp.newFolder("voices")
         val store = VoiceModelStore(
             pocket,
@@ -224,7 +197,7 @@ class VoiceModelStoreTest {
                 e.message,
             )
         }
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -544,10 +517,27 @@ class VoiceModelStoreTest {
         val base = temp.newFolder("voices")
         assertFalse(VoiceModelStore.anyInstalled(base))
         // Files without the marker don't count.
-        touch(base, "pocket-farsi-v1/pocket-farsi-v1.onnx")
+        touch(base, "pocket-farsi-v2/pocket-farsi-v2.onnx")
         assertFalse(VoiceModelStore.anyInstalled(base))
-        touch(base, "pocket-farsi-v1/.complete")
+        touch(base, "pocket-farsi-v2/.complete")
         assertTrue(VoiceModelStore.anyInstalled(base))
+    }
+
+    @Test
+    fun deleteRetired_removesOnlyVoicesNoLongerInTheCatalog() {
+        val base = temp.newFolder("voices")
+        touch(base, "pocket-farsi-v1/pocket-farsi-v1.onnx")
+        touch(base, "pocket-farsi-v1.tmp/pocket-farsi-v1.onnx")
+        touch(base, "pocket-farsi-v2/pocket-farsi-v2.onnx")
+
+        assertEquals(
+            listOf("pocket-farsi-v1", "pocket-farsi-v1.tmp"),
+            VoiceModelStore.deleteRetired(base),
+        )
+        assertEquals(listOf("pocket-farsi-v2"), base.list()!!.toList())
+        assertEquals(emptyList<String>(), VoiceModelStore.deleteRetired(base))
+        // A voice still offered must never be listed as retired.
+        assertTrue(VoiceCatalog.ALL.none { it.topDir in VoiceCatalog.RETIRED_DIRS })
     }
 
     @Test
@@ -570,7 +560,7 @@ class VoiceModelStoreTest {
 
     @Test
     fun install_singleFile_dropThenResume206_installsAndOpenerSawOffset() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { it.toByte() }
         val offsets = mutableListOf<Long>()
         val infos = mutableListOf<String>()
@@ -595,8 +585,8 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v1/pocket-farsi-v1.onnx").readBytes()))
-        assertTrue(File(base, "pocket-farsi-v1/.complete").isFile)
+        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
+        assertTrue(File(base, "pocket-farsi-v2/.complete").isFile)
         assertEquals(
             listOf(
                 "Voice download interrupted at 10 of 100 bytes " +
@@ -609,7 +599,7 @@ class VoiceModelStoreTest {
 
     @Test
     fun install_singleFile_resumeAnswers200_restartsFromZeroAndInstalls() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { (it * 3).toByte() }
         val offsets = mutableListOf<Long>()
         var first = true
@@ -633,12 +623,12 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v1/pocket-farsi-v1.onnx").readBytes()))
+        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
     }
 
     @Test
     fun install_singleFile_reopenFailuresThen206_installsWithBackoff() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { it.toByte() }
         val offsets = mutableListOf<Long>()
         val slices = mutableListOf<Long>()
@@ -669,7 +659,7 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L, 10L, 10L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v1/pocket-farsi-v1.onnx").readBytes()))
+        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
         assertDelays(slices, listOf(2_000L, 4_000L, 8_000L))
         assertEquals(
             listOf(
@@ -689,7 +679,7 @@ class VoiceModelStoreTest {
 
     @Test
     fun install_singleFile_dropsWithProgressBetween_resetsCounterAndInstalls() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { (it * 7).toByte() }
         val offsets = mutableListOf<Long>()
         val slices = mutableListOf<Long>()
@@ -722,14 +712,14 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L, 20L, 30L, 40L, 50L, 60L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v1/pocket-farsi-v1.onnx").readBytes()))
+        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
         // A fresh streak each time: every back-off is the first 2 s delay.
         assertDelays(slices, List(6) { 2_000L })
     }
 
     @Test
     fun install_singleFile_consecutiveFailuresWithNoProgress_throwsFailedAfter5Retries() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { it.toByte() }
         val offsets = mutableListOf<Long>()
         val slices = mutableListOf<Long>()
@@ -759,14 +749,14 @@ class VoiceModelStoreTest {
         }
         assertEquals(listOf(0L, 10L, 10L, 10L, 10L, 10L), offsets)
         assertDelays(slices, listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L))
-        assertFalse(File(base, "pocket-farsi-v1").exists())
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertFalse(File(base, "pocket-farsi-v2").exists())
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
     @Test
     fun install_singleFile_cancelDuringLongBackoff_returnsWithinOneSlice() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { it.toByte() }
         val slices = mutableListOf<Long>()
         var cancelled = false
@@ -797,8 +787,8 @@ class VoiceModelStoreTest {
         }
         assertEquals(121, slices.size)
         assertTrue(slices.all { it in 1..250L })
-        assertFalse(File(base, "pocket-farsi-v1").exists())
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertFalse(File(base, "pocket-farsi-v2").exists())
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -820,7 +810,7 @@ class VoiceModelStoreTest {
 
     @Test
     fun install_singleFile_cancelDuringBackoff_throwsCancellationAndInstallsNothing() {
-        val pocket = VoiceCatalog.byId("pocket-farsi-v1")!!
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val bytes = ByteArray(100) { it.toByte() }
         var cancelled = false
         val opener: (String, Long) -> DownloadConnection = { _, from ->
@@ -845,8 +835,8 @@ class VoiceModelStoreTest {
         } catch (e: CancellationException) {
             assertEquals("Voice download cancelled", e.message)
         }
-        assertFalse(File(base, "pocket-farsi-v1").exists())
-        assertFalse(File(base, "pocket-farsi-v1.tmp").exists())
+        assertFalse(File(base, "pocket-farsi-v2").exists())
+        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
         assertFalse(store.isInstalled())
     }
 

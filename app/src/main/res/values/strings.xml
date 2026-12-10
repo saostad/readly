@@ -70,6 +70,7 @@
     <string name="storage_total_format">Total: %1$d MB</string>
     <string name="storage_in_use">in use</string>
     <string name="storage_only_active">Only the voice in use is downloaded.</string>
+    <string name="retired_voice_delete_failed">Couldn\'t delete an old voice that Readly no longer uses. It will try again next time you open the app.</string>
     <string name="storage_empty">No voices downloaded yet.</string>
     <string name="use_now_format">Use %1$s now?</string>
     <string name="use_voice_toast_format">Readly will read with %1$s from the next thing you share.</string>

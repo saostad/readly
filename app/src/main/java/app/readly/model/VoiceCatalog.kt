@@ -41,7 +41,7 @@ data class VoiceFamilyInfo(
  *   2-letter code (`fa`); null otherwise.
  * @param sampleUrl remote sample clip for generated Piper packs (the official
  *   piper-samples mp3); null means the bundled [sampleRes] clip.
- * @param fileUrl direct URL of a single raw model file (Pocket v1 on Hugging
+ * @param fileUrl direct URL of a single raw model file (Pocket on Hugging
  *   Face); null means the pack is a sherpa tar.bz2 archive. A single-file pack
  *   downloads straight to `<topDir>/<modelFile>` instead of being unpacked.
  * @param archiveUrl direct URL of a sherpa-style tar.bz2 archive hosted outside
@@ -120,6 +120,12 @@ object VoiceCatalog {
 
     /** The only pack before pack switching; kept as the default when already installed. */
     const val KOKORO_ID = "kokoro-en"
+
+    /**
+     * Install dirs of voices removed from the catalog. Nothing can list or delete
+     * them any more, so [VoiceModelStore.deleteRetired] frees the space.
+     */
+    val RETIRED_DIRS = listOf("pocket-farsi-v1")
 
     /** The 31 language codes Supertonic 3 covers (sherpa's example list). */
     val SUPERTONIC3_LANGS: Set<String> = setOf(
@@ -253,24 +259,6 @@ object VoiceCatalog {
             fileUrl = "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-parisa.onnx",
         ),
         VoicePack(
-            id = "pocket-farsi-v1",
-            displayName = "Pocket Farsi",
-            variant = "v1",
-            voiceName = null,
-            family = VoiceFamily.POCKET,
-            archive = "",
-            sizeBytes = 226396445L,
-            sha256 = "3f3322396a6f8a65e970438f0a58b146e90cd49283cf8c46cef7f3f877cdca30",
-            topDir = "pocket-farsi-v1",
-            modelFile = "pocket-farsi-v1.onnx",
-            speakers = listOf("Voice A"),
-            rtfNote = "Speed on phones not measured yet",
-            sampleRes = R.raw.sample_pocket_farsi_v1,
-            lang = "fa",
-            fileUrl = "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v1/pocket-farsi-v1.onnx",
-            about = "Older version",
-        ),
-        VoicePack(
             id = "pocket-farsi-v2",
             displayName = "Pocket Farsi",
             variant = "v2",
@@ -286,7 +274,6 @@ object VoiceCatalog {
             sampleRes = R.raw.sample_pocket_farsi_v2,
             lang = "fa",
             fileUrl = "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v2/pocket-farsi-v2.onnx",
-            about = "Newer, recommended",
         ),
         VoicePack(
             id = "phonon-31m-en",
@@ -466,7 +453,7 @@ object VoiceCatalog {
             VoiceFamilyInfo(VoiceFamily.PIPER, "Piper", piperTagline()),
             VoiceFamilyInfo(VoiceFamily.KITTEN, "Kitten", "Compact · 8 voices"),
             VoiceFamilyInfo(VoiceFamily.TINY_AVA, "Tiny Ava", "Fast, lightweight Persian · 1 voice"),
-            VoiceFamilyInfo(VoiceFamily.POCKET, "Pocket", "Natural Persian · 2 voices"),
+            VoiceFamilyInfo(VoiceFamily.POCKET, "Pocket", "Natural Persian · 1 voice"),
             VoiceFamilyInfo(VoiceFamily.PHONON, "Phonon", "Natural English, experimental · 8 voices"),
         )
     }
