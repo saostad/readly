@@ -68,7 +68,11 @@
         <item name="android:textColor">@color/accent</item>
     </style>
 
+    <!-- clickable/focusable: passing this as defStyleRes skips the platform
+         RadioButton style, so without them a segment ignores taps. -->
     <style name="Segment" parent="Chip">
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
         <item name="android:background">@drawable/segment_background</item>
         <item name="android:textColor">@color/segment_text</item>
         <item name="android:autoSizeMaxTextSize">@dimen/text_small</item>

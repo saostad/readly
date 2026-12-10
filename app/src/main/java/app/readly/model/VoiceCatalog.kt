@@ -33,6 +33,8 @@ data class VoiceFamilyInfo(
  *   model files instead, so this is `""` and unused for that family.
  * @param speakers display names; the speaker id passed to synthesis is the index.
  * @param rtfNote honest speed note, measured on a Pixel 11 Pro.
+ * @param about what sets this version apart from its siblings on the family card;
+ *   null when the chip label already says it.
  * @param sampleRes raw resource id of the spoken sample clip (all clips say the same
  *   sentence). The file is `res/raw/<sampleName>.ogg`. `0` when [sampleUrl] is used.
  * @param lang Piper lang code from the JSON (e.g. `en_US`, `fa_IR`), or Pocket's
@@ -64,6 +66,7 @@ data class VoicePack(
     val sampleUrl: String? = null,
     val fileUrl: String? = null,
     val archiveUrl: String? = null,
+    val about: String? = null,
 ) {
     /**
      * Download URL: [fileUrl] for single-file packs, then [archiveUrl] for
@@ -165,6 +168,7 @@ object VoiceCatalog {
             speakers = numberedVoices(10),
             rtfNote = "About 12× faster than real time",
             sampleRes = R.raw.sample_supertonic_2,
+            about = "Fastest, English only",
         ),
         VoicePack(
             id = "supertonic-3",
@@ -178,8 +182,9 @@ object VoiceCatalog {
             topDir = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
             modelFile = "",
             speakers = numberedVoices(10),
-            rtfNote = "About 3× faster",
+            rtfNote = "About 3× faster than real time",
             sampleRes = R.raw.sample_supertonic_3,
+            about = "More natural, 31 languages",
         ),
         VoicePack(
             id = "kokoro-en",
@@ -193,7 +198,7 @@ object VoiceCatalog {
             topDir = "kokoro-en-v0_19",
             modelFile = "model.onnx",
             speakers = KOKORO_SPEAKERS,
-            rtfNote = "About 1.5–2× faster",
+            rtfNote = "About 1.5–2× faster than real time",
             sampleRes = R.raw.sample_kokoro_en,
         ),
         VoicePack(
@@ -227,7 +232,7 @@ object VoiceCatalog {
             topDir = "kitten-mini-en-v0_8",
             modelFile = "model.onnx",
             speakers = numberedVoices(8),
-            rtfNote = "About 2× faster",
+            rtfNote = "About 2× faster than real time",
             sampleRes = R.raw.sample_kitten_mini,
         ),
         VoicePack(
@@ -263,6 +268,7 @@ object VoiceCatalog {
             sampleRes = R.raw.sample_pocket_farsi_v1,
             lang = "fa",
             fileUrl = "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v1/pocket-farsi-v1.onnx",
+            about = "Older version",
         ),
         VoicePack(
             id = "pocket-farsi-v2",
@@ -280,6 +286,7 @@ object VoiceCatalog {
             sampleRes = R.raw.sample_pocket_farsi_v2,
             lang = "fa",
             fileUrl = "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v2/pocket-farsi-v2.onnx",
+            about = "Newer, recommended",
         ),
         VoicePack(
             id = "phonon-31m-en",
@@ -396,9 +403,9 @@ object VoiceCatalog {
             modelFile = e.modelFile,
             speakers = listOf("Default"),
             rtfNote = when {
-                e.compact -> "About 5× faster"
-                e.quality == "high" -> "About 2.5× faster"
-                else -> "About 11× faster"
+                e.compact -> "About 5× faster than real time"
+                e.quality == "high" -> "About 2.5× faster than real time"
+                else -> "About 11× faster than real time"
             },
             sampleRes = 0,
             lang = e.lang,
@@ -523,6 +530,9 @@ object VoiceCatalog {
      * One-line control labels for the Voices screen. Every one fits without
      * truncation: ButtonOneLineTest sweeps the whole catalog at ≤ 18 chars.
      */
+
+    /** Any segment's [label], with a check mark when it holds the voice in use. */
+    fun markInUse(label: String, inUse: Boolean): String = if (inUse) "✓ $label" else label
 
     /** Family-card segment: `"v2 · 85 MB"`, `"Full · 320 MB"`. */
     fun segmentLabel(variant: String, sizeMb: Int): String = "$variant · $sizeMb MB"

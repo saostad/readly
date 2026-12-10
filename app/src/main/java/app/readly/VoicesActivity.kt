@@ -196,7 +196,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         /** Default voice: the default pack's voice within [piperLang]. */
         var piperVoice: String? = piperLang?.let { defaultIn(langPacks(it)).voiceName }
 
-        /** Default: the active pack if it's in this family, else the first downloaded pack, else the first pack. */
+        /** Default: see [defaultIn]. */
         var selectedPackId: String =
             defaultIn(if (info.family == VoiceFamily.PIPER) chipPacks() else VoiceCatalog.packsFor(info.family)).id
 
@@ -279,10 +279,12 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
+                dp(4),
+            ).apply {
+                topMargin = dp(12)
+                bottomMargin = dp(6)
+            }
             progressDrawable = getDrawable(R.drawable.seekbar_progress)
-            minimumHeight = dp(4)
             max = 100
             visibility = View.GONE
         }
@@ -594,11 +596,52 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         fun setProgress(stage: InstallStage, bytesDone: Long, bytesTotal: Long) {
             progressBar.progress =
                 if (bytesTotal > 0) (bytesDone * 100 / bytesTotal).toInt().coerceIn(0, 100) else 0
-            val sizeMb = VoiceCatalog.byId(task?.packId ?: selectedPackId)?.sizeMb ?: 0
+            // Names the pack: the card may be showing a different version.
+            val pack = VoiceCatalog.byId(task?.packId ?: selectedPackId) ?: return
             progressLabel.text = when (stage) {
                 InstallStage.DOWNLOADING ->
-                    getString(R.string.downloading_format, bytesDone / 1_000_000, sizeMb)
+                    getString(
+                        R.string.downloading_pack_format,
+                        VoiceCatalog.shortName(pack),
+                        bytesDone / 1_000_000,
+                        pack.sizeMb,
+                    )
                 InstallStage.VERIFYING -> getString(R.string.verifying_label)
+            }
+        }
+
+        /**
+         * Puts the check mark on the segments that hold a voice in use, so the
+         * highlighted segment (being viewed) and the one in use stay distinct.
+         */
+        private fun markSegments(usedIds: Set<String>) {
+            val packs = chipPacks()
+            fun mark(group: RadioGroup, label: (String) -> String, used: (String) -> Boolean) {
+                for (i in 0 until group.childCount) {
+                    val segment = group.getChildAt(i) as RadioButton
+                    val tag = segment.tag as String
+                    segment.text = VoiceCatalog.markInUse(label(tag), used(tag))
+                }
+            }
+            fun byTag(id: String) = packs.first { it.id == id }
+            if (info.family == VoiceFamily.PIPER) {
+                mark(chips, { it }) { quality ->
+                    packs.any { it.id in usedIds && VoiceCatalog.baseQuality(it.variant) == quality }
+                }
+                // Hidden: its segments may still belong to the previous voice.
+                if (sizeGroup.visibility != View.VISIBLE) return
+                mark(
+                    sizeGroup,
+                    { id ->
+                        val pack = byTag(id)
+                        VoiceCatalog.sizeLabel(VoiceCatalog.isCompactVariant(pack.variant), pack.sizeMb)
+                    },
+                ) { it in usedIds }
+            } else {
+                mark(
+                    chips,
+                    { id -> byTag(id).let { VoiceCatalog.segmentLabel(it.variant, it.sizeMb) } },
+                ) { it in usedIds }
             }
         }
 
@@ -617,19 +660,17 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                 null
             }
             val mainHere = active != null && active.family == info.family && isInstalled(active)
-            val langHereName = if (mainHere) {
-                null
-            } else {
-                listOf("fa", "ar").firstNotNullOfOrNull { bucket ->
-                    val assigned = ReaderService.packIdForLang(this@VoicesActivity, bucket)
-                        ?.let { VoiceCatalog.byId(it) }
-                    if (assigned != null && assigned.family == info.family && isInstalled(assigned)) {
-                        ReaderService.langName(bucket)
-                    } else {
-                        null
-                    }
-                }
+            val langsHere = listOf("fa", "ar").mapNotNull { bucket ->
+                ReaderService.packIdForLang(this@VoicesActivity, bucket)
+                    ?.let { VoiceCatalog.byId(it) }
+                    ?.takeIf { it.family == info.family && isInstalled(it) }
+                    ?.let { bucket to it }
             }
+            val langHereName =
+                if (mainHere) null else langsHere.firstOrNull()?.let { ReaderService.langName(it.first) }
+            val usedHere = (listOfNotNull(active.takeIf { mainHere }) + langsHere.map { it.second })
+                .distinctBy { it.id }
+            markSegments(usedHere.map { it.id }.toSet())
             root.setBackgroundResource(
                 if (mainHere) R.drawable.card_active_background else R.drawable.card_background,
             )
@@ -644,12 +685,20 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                 }
                 else -> badge.visibility = View.GONE
             }
-            statusText.text = "${pack.rtfNote} · ${when {
+            val state = when {
                 inUse -> getString(R.string.status_in_use)
                 langUse != null -> getString(R.string.in_use_for_format, langUse)
                 installed -> getString(R.string.status_downloaded)
                 else -> getString(R.string.status_not_downloaded)
-            }}"
+            }
+            statusText.text = listOfNotNull(
+                "${VoiceCatalog.shortName(pack)} · $state",
+                listOfNotNull(pack.about, pack.rtfNote).joinToString(" · "),
+                // The card's badge is about this voice, not the one being viewed.
+                usedHere.takeIf { used -> used.isNotEmpty() && used.none { it.id == pack.id } }
+                    ?.joinToString { VoiceCatalog.shortName(it) }
+                    ?.let { getString(R.string.family_in_use_format, it) },
+            ).joinToString("\n")
             sampleButton.setText(
                 when {
                     playingPackId != pack.id -> R.string.sample_button
@@ -730,12 +779,13 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         VoiceCatalog.packsFor(VoiceFamily.PIPER).filter { it.lang == lang }
 
     /**
-     * Default selection within [packs]: the active pack if present, else the first
-     * downloaded pack, else the first pack.
+     * Default selection within [packs]: the active pack if present, else one in use
+     * for a language, else the first downloaded pack, else the first pack.
      */
     private fun defaultIn(packs: List<VoicePack>): VoicePack {
         val activeId = ReaderService.activePackId(this)
         packs.find { it.id == activeId }?.let { return it }
+        packs.find { langAssignment(it) != null && isInstalled(it) }?.let { return it }
         packs.firstOrNull { isInstalled(it) }?.let { return it }
         return packs.first()
     }

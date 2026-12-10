@@ -170,6 +170,19 @@ class VoiceCatalogTest {
         assertEquals("Kitten Mini", short("kitten-mini"))
     }
 
+    /** A bare version number says nothing, so each `v<n>` pack explains itself. */
+    @Test
+    fun versionedPacks_sayWhatSetsThemApart() {
+        val versioned = VoiceCatalog.ALL.filter { Regex("v\\d+").matches(it.variant) }
+        assertTrue(versioned.isNotEmpty())
+        for ((family, packs) in versioned.groupBy { it.family }) {
+            assertTrue("$family: missing about", packs.none { it.about.isNullOrBlank() })
+            assertEquals("$family: same about", packs.size, packs.map { it.about }.distinct().size)
+        }
+        val v3 = VoiceCatalog.byId("supertonic-3")!!
+        assertTrue(v3.about!!.contains("${v3.languages().size} languages"))
+    }
+
     @Test
     fun everyHandWrittenPack_hasSampleClipInResRaw() {
         // Unit tests run from the module dir (`app/`), but fall back to the repo
@@ -262,9 +275,9 @@ class VoiceCatalogTest {
     @Test
     fun piperRtfNote_byQualityAndCompact() {
         fun note(id: String) = VoiceCatalog.byId(id)!!.rtfNote
-        assertEquals("About 11× faster", note("piper-en_US-lessac-medium"))
-        assertEquals("About 2.5× faster", note("piper-en_US-lessac-high"))
-        assertEquals("About 5× faster", note("piper-en_US-lessac-medium-compact"))
+        assertEquals("About 11× faster than real time", note("piper-en_US-lessac-medium"))
+        assertEquals("About 2.5× faster than real time", note("piper-en_US-lessac-high"))
+        assertEquals("About 5× faster than real time", note("piper-en_US-lessac-medium-compact"))
     }
 
     @Test

@@ -48,7 +48,9 @@
     <string name="need_voice_banner">Download the voice first, then share again.</string>
 
     <string name="voices_title">Voices</string>
-    <string name="voices_help">Pick a voice family, then a version. Bigger versions sound more natural; smaller ones download faster. Speeds were measured on a Pixel 11 Pro.</string>
+    <string name="voices_help">Tap a version to see its details, then download it or tap Use. ✓ marks the version in use. Bigger versions sound more natural; smaller ones download faster. Speeds were measured on a Pixel 11 Pro.</string>
+    <string name="family_in_use_format">In use now: %1$s</string>
+    <string name="downloading_pack_format">Downloading %1$s… %2$d of %3$d MB</string>
     <string name="status_in_use">In use</string>
     <string name="status_downloaded">Downloaded</string>
     <string name="status_not_downloaded">Not downloaded</string>

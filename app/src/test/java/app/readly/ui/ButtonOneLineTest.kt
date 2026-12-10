@@ -85,6 +85,17 @@ class ButtonOneLineTest {
         }
     }
 
+    /**
+     * Segments are RadioButtons built with only this style, so the platform's
+     * clickable default never applies: without these they ignore every tap.
+     */
+    @Test
+    fun segmentStyle_acceptsTaps() {
+        val styles = parseStyles()
+        assertTrue(lookup(styles, "Segment", "android:clickable") == "true")
+        assertTrue(lookup(styles, "Segment", "android:focusable") == "true")
+    }
+
     @Test
     fun layoutButtons_useOneLineStyles() {
         val styles = parseStyles()
@@ -141,17 +152,26 @@ class ButtonOneLineTest {
         }
         for (pack in VoiceCatalog.ALL) {
             if (pack.family == VoiceFamily.PIPER) {
-                check(VoiceCatalog.baseQuality(pack.variant), "${pack.id} quality")
                 check(
-                    VoiceCatalog.sizeLabel(
-                        VoiceCatalog.isCompactVariant(pack.variant),
-                        pack.sizeMb,
+                    VoiceCatalog.markInUse(VoiceCatalog.baseQuality(pack.variant), true),
+                    "${pack.id} quality",
+                )
+                check(
+                    VoiceCatalog.markInUse(
+                        VoiceCatalog.sizeLabel(
+                            VoiceCatalog.isCompactVariant(pack.variant),
+                            pack.sizeMb,
+                        ),
+                        true,
                     ),
                     "${pack.id} size",
                 )
             } else {
                 check(
-                    VoiceCatalog.segmentLabel(pack.variant, pack.sizeMb),
+                    VoiceCatalog.markInUse(
+                        VoiceCatalog.segmentLabel(pack.variant, pack.sizeMb),
+                        true,
+                    ),
                     "${pack.id} segment",
                 )
             }
