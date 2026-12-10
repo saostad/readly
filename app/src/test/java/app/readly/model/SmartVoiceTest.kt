@@ -43,6 +43,49 @@ class SmartVoiceTest {
         )
     }
 
+    /** Choosing a voice must be enough: no deleting the others to force it. */
+    @Test
+    fun pick_chosenMainVoiceWinsOverRanking() {
+        val installed = listOf(
+            pack("kokoro-en"), pack("kokoro-en-compact"), pack("supertonic-2"),
+            pack("supertonic-3"), pack("kitten-mini"), pack("phonon-31m-en"),
+        )
+        for (main in installed) {
+            assertEquals(
+                SmartVoice.Choice.Use(main),
+                SmartVoice.pick("en", installed, null, emptyMap(), true, mainPack = main),
+            )
+            // A slow measurement doesn't overrule the user either.
+            assertEquals(
+                SmartVoice.Choice.Use(main),
+                SmartVoice.pick("en", installed, null, mapOf(main.id to 1.5), true, mainPack = main),
+            )
+        }
+    }
+
+    @Test
+    fun pick_rankingDecidesWhenMainCannotRead() {
+        val kokoro = pack("kokoro-en")
+        val amir = pack("piper-fa_IR-amir-medium")
+        // The main voice doesn't speak Persian.
+        assertEquals(
+            SmartVoice.Choice.Use(amir),
+            SmartVoice.pick("fa", listOf(kokoro, amir), null, emptyMap(), true, mainPack = kokoro),
+        )
+        // The main voice isn't installed.
+        assertEquals(
+            SmartVoice.Choice.Use(kokoro),
+            SmartVoice.pick("en", listOf(kokoro), null, emptyMap(), true, mainPack = pack("supertonic-2")),
+        )
+        // A per-language pick still beats a main voice that covers the language.
+        val arabic = pack("piper-ar_JO-kareem-low")
+        val s3 = pack("supertonic-3")
+        assertEquals(
+            SmartVoice.Choice.Use(arabic),
+            SmartVoice.pick("ar", listOf(s3, arabic), arabic, emptyMap(), true, mainPack = s3),
+        )
+    }
+
     @Test
     fun pick_rankingOrderPicksBestInstalled() {
         val installed = listOf(

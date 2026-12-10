@@ -1,8 +1,9 @@
 package app.readly.model
 
 /**
- * Smart voice ranking: picks the best installed voice for a detected language,
- * or decides whether to auto-download or ask.
+ * Smart voice: the voice the user chose reads every language it supports. For
+ * any other language, picks the best installed voice, or decides whether to
+ * auto-download or ask.
  *
  * Pure Kotlin; the service supplies the installed list, the explicit per-language
  * pick, measured RTFs and the download context.
@@ -85,13 +86,14 @@ object SmartVoice {
     }
 
     /**
-     * Picks how to read 2-letter [lang].
+     * Picks how to read 2-letter [lang]. The user's choice always wins over the
+     * ranking, even when a higher-ranked or faster voice is installed.
      *
      * @param installed installed packs (in any order).
      * @param explicit the user's per-language pick when set and installed, else null.
      * @param rtfByPack measured on-device RTF (EMA) by pack id; missing means unknown (fast).
      * @param smartOn false reproduces Round 15: explicit wins, else [Choice.MainVoice].
-     * @param mainPack the main voice (for the main-supports-lang exception).
+     * @param mainPack the main voice the user chose; used whenever it is installed and covers [lang].
      * @param recommended [recommendedPack] for [lang] (null when none).
      * @param canAutoDownload unmetered network, the auto-download toggle on, no install running.
      */
@@ -110,6 +112,9 @@ object SmartVoice {
             return Choice.MainVoice
         }
         if (explicit != null) return Choice.Use(explicit)
+        if (mainPack != null && lang in mainPack.languages() && installed.any { it.id == mainPack.id }) {
+            return Choice.Use(mainPack)
+        }
         val supporting = installed.filter { lang in it.languages() }
         if (supporting.isNotEmpty()) {
             // Skip packs measured slower than real time when a faster one exists;
