@@ -679,7 +679,13 @@ class ReaderService : MediaBrowserService() {
     private var currentChunks: List<Chunk> = emptyList()
     private var currentTitle: String = ""
     private var currentPackId: String = ""
+    /** Speaker the running pipeline started with (see [checkVoiceChange]). */
+    private var currentSpeakerId: Int = -1
     private var currentLang: String = "en"
+
+    /** A voice setting changed while paused; the new voice takes over on resume. */
+    @Volatile
+    private var voiceChangePending = false
     private var currentHost: String = ""
     private var currentSourceUrl = ""
     private var currentReadingId = ""
@@ -893,6 +899,85 @@ class ReaderService : MediaBrowserService() {
         if (key == app.readly.ui.WebsiteLayout.KEY_COMPACT) {
             notifyChildrenChanged(CarBrowser.ROOT)
             notifyChildrenChanged(CarBrowser.WEBSITES)
+        }
+        if (key != null && (key.startsWith(KEY_ACTIVE_PACK) || key.startsWith("speakerId."))) {
+            // Several keys often change together (pack, then speaker): check once.
+            mainHandler.removeCallbacks(voiceChangeCheck)
+            mainHandler.post(voiceChangeCheck)
+        }
+    }
+
+    private val voiceChangeCheck = Runnable { checkVoiceChange() }
+
+    /**
+     * Applies a changed voice setting to the reading in progress: it restarts at
+     * the current sentence with the newly chosen voice and speaker. While paused,
+     * the switch waits for resume so it doesn't start playing on its own.
+     */
+    private fun checkVoiceChange() {
+        val status = ReaderState.snapshot.status
+        if (status != ReaderStatus.READING && status != ReaderStatus.PAUSED) return
+        if (synchronized(pipelineLock) { pipeline } == null) return
+        if (status == ReaderStatus.PAUSED) {
+            voiceChangePending = true
+            return
+        }
+        applyVoiceChange()
+    }
+
+    private fun applyVoiceChange() {
+        voiceChangePending = false
+        executeRead("VOICE_CHANGE") {
+            try {
+                val chunks: List<Chunk>
+                val title: String
+                val packId: String
+                val speaker: Int
+                val lang: String
+                synchronized(pipelineLock) {
+                    if (pipeline == null) return@executeRead
+                    chunks = currentChunks
+                    title = currentTitle
+                    packId = currentPackId
+                    speaker = currentSpeakerId
+                    lang = currentLang
+                }
+                if (chunks.isEmpty()) return@executeRead
+                val target = SmartVoice.voiceAfterChange(
+                    lang, installedPacks(), installedLangPack(lang), rtfByPack(), isSmartOn(this), activePack(this),
+                )
+                if (target == null) {
+                    val wanted = VoiceCatalog.shortName(activePack(this))
+                    val current = VoiceCatalog.byId(packId)?.let { VoiceCatalog.shortName(it) } ?: packId
+                    Log.w(
+                        "Readly",
+                        "fallback=true attempted=voice-change lang=$lang main=${activePack(this).id} " +
+                            "reason=\"chosen voice isn't downloaded or can't read this language\" taken=keep $packId",
+                    )
+                    val msg = getString(R.string.voice_change_kept_format, wanted, current)
+                    ReaderState.update { it.copy(notice = msg) }
+                    mainHandler.post { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+                    return@executeRead
+                }
+                val newSpeaker = speakerIdFor(this, target.id).coerceIn(target.speakers.indices)
+                if (target.id == packId && newSpeaker == speaker) return@executeRead
+                Log.i("Readly", "Voice change mid-reading: $packId/$speaker → ${target.id}/$newSpeaker lang=$lang")
+                val index = ReaderState.snapshot.index.coerceIn(0, chunks.size - 1)
+                stopPipeline()
+                startPipeline(chunks, title, index, target, lang)
+                if (target.id != packId) setSmartLine(lang, target)
+                val msg = getString(
+                    R.string.voice_change_applied_format,
+                    speakerShortName(target, newSpeaker),
+                    VoiceCatalog.shortName(target),
+                )
+                mainHandler.post { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } catch (e: Exception) {
+                Log.e("Readly", "Couldn't switch the voice mid-reading", e)
+                postError(e)
+            }
         }
     }
 
@@ -2514,6 +2599,12 @@ class ReaderService : MediaBrowserService() {
     private fun resumeReading() {
         val current = synchronized(pipelineLock) { pipeline } ?: return
         if (ReaderState.snapshot.status != ReaderStatus.PAUSED) return
+        if (voiceChangePending) {
+            // The voice changed while paused: restart here with the new one.
+            pausedForFocusLoss = false
+            applyVoiceChange()
+            return
+        }
         pausedForFocusLoss = false
         requestFocus()
         synchronized(trackLock) { audioTrack?.play() }
@@ -2800,6 +2891,7 @@ class ReaderService : MediaBrowserService() {
             currentChunks = chunks
             currentTitle = title
             currentPackId = docPack.id
+            currentSpeakerId = speakerIdFor(this, docPack.id).coerceIn(docPack.speakers.indices)
             currentLang = lang
         }
         ReaderState.update {

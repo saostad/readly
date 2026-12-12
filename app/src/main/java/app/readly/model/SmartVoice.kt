@@ -134,6 +134,28 @@ object SmartVoice {
     }
 
     /**
+     * The voice a reading already in progress should switch to after the user
+     * changes a voice setting: the same rules as [pick], but never a download.
+     * Null when the new choice isn't installed (or nothing installed reads
+     * [lang]); the caller then keeps the current voice and says so.
+     */
+    fun voiceAfterChange(
+        lang: String,
+        installed: List<VoicePack>,
+        explicit: VoicePack?,
+        rtfByPack: Map<String, Double>,
+        smartOn: Boolean,
+        mainPack: VoicePack,
+    ): VoicePack? {
+        val pack = when (val choice = pick(lang, installed, explicit, rtfByPack, smartOn, mainPack)) {
+            is Choice.Use -> choice.pack
+            Choice.MainVoice -> mainPack
+            is Choice.AutoDownload, is Choice.Ask -> null
+        }
+        return pack?.takeIf { p -> installed.any { it.id == p.id } }
+    }
+
+    /**
      * True when [choice] would read with the main voice ([Choice.MainVoice], or
      * [Choice.Use] of [mainPack] via the main-supports-lang exception — the
      * `forceMain` "Read anyway" path passes [Choice.MainVoice]) but the main

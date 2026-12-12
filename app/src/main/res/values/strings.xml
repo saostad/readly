@@ -94,6 +94,8 @@
     <string name="auto_download_label">Download voices automatically on Wi-Fi</string>
     <string name="auto_download_help">Up to 70 MB per language. Never on mobile data.</string>
     <string name="smart_line_format">Smart voice: %1$s → %2$s</string>
+    <string name="voice_change_applied_format">Now reading with %1$s (%2$s)</string>
+    <string name="voice_change_kept_format">%1$s isn\'t downloaded or can\'t read this text, so %2$s keeps reading.</string>
     <string name="preview_button">▶ Preview</string>
     <string name="preview_help">Hear the selected voice say a sentence.</string>
     <string name="previewing_format">Previewing %1$s…</string>

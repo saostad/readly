@@ -63,6 +63,30 @@ class SmartVoiceTest {
         }
     }
 
+    /** Changing the voice mid-reading switches to it, never to a download. */
+    @Test
+    fun voiceAfterChange_switchesToTheNewChoiceWhenItIsInstalled() {
+        val kokoro = pack("kokoro-en")
+        val compact = pack("kokoro-en-compact")
+        val amir = pack("piper-fa_IR-amir-medium")
+        val installed = listOf(kokoro, compact, amir)
+        assertEquals(compact, SmartVoice.voiceAfterChange("en", installed, null, emptyMap(), true, compact))
+        assertEquals(kokoro, SmartVoice.voiceAfterChange("en", installed, null, emptyMap(), true, kokoro))
+        // Smart voice off: the main voice, as at the start of a reading.
+        assertEquals(compact, SmartVoice.voiceAfterChange("en", installed, null, emptyMap(), false, compact))
+        // A Persian reading isn't moved to an English-only main voice.
+        assertEquals(amir, SmartVoice.voiceAfterChange("fa", installed, null, emptyMap(), true, compact))
+    }
+
+    @Test
+    fun voiceAfterChange_nullWhenTheChoiceIsNotDownloaded() {
+        val kokoro = pack("kokoro-en")
+        // Main voice not installed and nothing else reads Persian: keep the current voice.
+        assertEquals(null, SmartVoice.voiceAfterChange("fa", listOf(kokoro), null, emptyMap(), true, pack("supertonic-3")))
+        // Smart voice off with an uninstalled main voice.
+        assertEquals(null, SmartVoice.voiceAfterChange("en", listOf(kokoro), null, emptyMap(), false, pack("kokoro-en-compact")))
+    }
+
     @Test
     fun pick_rankingDecidesWhenMainCannotRead() {
         val kokoro = pack("kokoro-en")
