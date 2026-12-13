@@ -13,6 +13,7 @@ import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
 import app.readly.model.VoiceCatalog
+import app.readly.playback.CarErrorFormatter
 import app.readly.playback.ReaderService
 import app.readly.playback.ReaderSnapshot
 import app.readly.playback.ReaderState
@@ -197,7 +198,7 @@ class NowPlayingActivity : Activity() {
         renderSentence(snap)
         renderProgress(snap)
         playPauseButton.setImageResource(
-            if (snap.status == ReaderStatus.PAUSED) R.drawable.ic_play else R.drawable.ic_pause,
+            if (snap.status == ReaderStatus.READING) R.drawable.ic_pause else R.drawable.ic_play,
         )
         renderChips(snap)
     }
@@ -216,7 +217,7 @@ class NowPlayingActivity : Activity() {
             ReaderStatus.PREVIEWING -> snap.currentText.ifBlank {
                 getString(R.string.previewing_fallback)
             }
-            ReaderStatus.ERROR -> snap.errorMessage.orEmpty()
+            ReaderStatus.ERROR -> CarErrorFormatter.carMessage(snap.errorMessage)
             ReaderStatus.ASK -> snap.notice.orEmpty()
             ReaderStatus.IDLE -> ""
         }

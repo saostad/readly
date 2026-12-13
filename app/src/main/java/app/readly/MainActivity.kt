@@ -504,7 +504,7 @@ class MainActivity : Activity(), InstallTask.Listener {
             miniDetail.visibility = View.GONE
         }
         miniToggle.setImageResource(
-            if (snap.status == ReaderStatus.PAUSED) R.drawable.ic_play else R.drawable.ic_pause,
+            if (snap.status == ReaderStatus.READING) R.drawable.ic_pause else R.drawable.ic_play,
         )
     }
 

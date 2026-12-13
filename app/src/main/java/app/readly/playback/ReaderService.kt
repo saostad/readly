@@ -184,7 +184,7 @@ class ReaderService : MediaBrowserService() {
 
         /** Shown when the car's article engine failed and the quick reader read the link instead. */
         fun carFallbackNotice(engineFailure: String): String =
-            "Read with the quick reader because the article engine couldn't open this page ($engineFailure)."
+            CarErrorFormatter.fallbackNotice(engineFailure)
 
         /** Shown when the system refuses audio focus (in the car that usually means silence). */
         const val FOCUS_DENIED_NOTICE =
@@ -643,6 +643,7 @@ class ReaderService : MediaBrowserService() {
     /** The screenless article engine for Android Auto readings, and whether a page is opening. Main thread only. */
     private var carReader: HeadlessArticleReader? = null
     private var carReadPending = false
+    private val carReadSeq = AtomicInteger(0)
 
     /** The next car article, opened ahead ([maybePrefetch]); main thread only. */
     private var prefetched: RenderedArticle.Outcome.Ready? = null
@@ -1139,7 +1140,7 @@ class ReaderService : MediaBrowserService() {
     }
 
     private fun showCarError(message: String) {
-        ReaderState.update { it.copy(status = ReaderStatus.ERROR, errorMessage = message) }
+        ReaderState.update { it.copy(status = ReaderStatus.ERROR, currentText = "", errorMessage = message) }
         updateNotification()
     }
 
@@ -1160,6 +1161,7 @@ class ReaderService : MediaBrowserService() {
         val ready = prefetched?.takeIf { prefetchedUrl == url }
         val joining = ready == null && prefetchInFlight == url
         if (!joining) cancelCarRead()
+        val seq = carReadSeq.incrementAndGet()
         prefetched = null
         prefetchedUrl = null
         val resume = feeds.historyFor(url)?.takeIf { it.resumable }
@@ -1211,21 +1213,21 @@ class ReaderService : MediaBrowserService() {
         when {
             ready != null -> {
                 Log.i("Readly", "Car article $host was preloaded; starting at once")
-                deliverCarRead(entry, ready)
+                deliverCarRead(entry, ready, seq)
             }
             joining -> {
                 Log.i("Readly", "Car article $host is preloading; waiting for it")
-                prefetchWaiter = { outcome -> deliverCarRead(entry, outcome) }
+                prefetchWaiter = { outcome -> deliverCarRead(entry, outcome, seq) }
             }
             else -> {
                 val reader = carReader ?: HeadlessArticleReader(this).also { carReader = it }
-                reader.read(url) { outcome -> deliverCarRead(entry, outcome) }
+                reader.read(url) { outcome -> deliverCarRead(entry, outcome, seq) }
             }
         }
     }
 
     /** Hands an opened car article to the reader. Main thread only. */
-    private fun deliverCarRead(entry: CarEntry, outcome: RenderedArticle.Outcome) {
+    private fun deliverCarRead(entry: CarEntry, outcome: RenderedArticle.Outcome, carSeq: Int) {
         if (!carReadPending) return
         // The pending request passes to the read below, which releases it.
         carReadPending = false
@@ -1241,7 +1243,13 @@ class ReaderService : MediaBrowserService() {
                     "fallback=true attempted=article-engine reason=\"${outcome.message}\" " +
                         "taken=quick-reader host=${FeedSites.hostOf(url)}",
                 )
-                handleReadUrl(url, entry.headline.title, carFallbackNotice(outcome.message), engineFailure = outcome.message)
+                handleReadUrl(
+                    url,
+                    entry.headline.title,
+                    carFallbackNotice(outcome.message),
+                    engineFailure = outcome.message,
+                    carSeq = carSeq,
+                )
             }
         }
         mainHandler.post { maybePrefetch() }
@@ -1284,6 +1292,7 @@ class ReaderService : MediaBrowserService() {
 
     /** Abandons an Android Auto page that is opening or preloading. Main thread only. */
     private fun cancelCarRead() {
+        carReadSeq.incrementAndGet()
         pendingCarStart.set(null)
         carReader?.cancel()
         prefetchInFlight = null
@@ -1503,13 +1512,24 @@ class ReaderService : MediaBrowserService() {
      * Reads [url] with the in-service quick reader. [engineFailure] is set when this is
      * the fallback after the article engine failed, so a double failure names both.
      */
-    private fun handleReadUrl(url: String, titleHint: String?, extraNotice: String?, engineFailure: String? = null) {
+    private fun handleReadUrl(
+        url: String,
+        titleHint: String?,
+        extraNotice: String?,
+        engineFailure: String? = null,
+        carSeq: Int? = null,
+    ) {
         executeRead("READ_URL") {
             val finished = AtomicBoolean(false)
             fun finish() {
                 if (finished.compareAndSet(false, true)) pendingRequests.decrementAndGet()
             }
+            fun superseded(): Boolean = carSeq != null && carReadSeq.get() != carSeq
             try {
+                if (superseded()) {
+                    finish()
+                    return@executeRead
+                }
                 stopPipeline()
                 currentDocumentId = ""
                 currentDocumentLocations = emptyList()
@@ -1594,22 +1614,29 @@ class ReaderService : MediaBrowserService() {
                 }
                 val notice = listOfNotNull(extraNotice, doc.notice, siteNotice)
                     .joinToString(" ").takeIf { it.isNotBlank() }
+                if (superseded()) {
+                    finish()
+                    return@executeRead
+                }
                 startReading(title, doc.text, doc.format, notice, ::finish)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
                 finish()
             } catch (e: Exception) {
                 finish()
+                if (superseded()) return@executeRead
                 // A failed eligible link keeps its exact source URL for the
                 // user-invoked browser fallback; anything else clears it.
                 val error = if (engineFailure == null) {
                     e
                 } else {
-                    IOException(
-                        "The article engine couldn't open this page ($engineFailure), " +
-                            "and the quick reader couldn't either (${e.message ?: e.javaClass.simpleName}).",
+                    val quickFailure = e.message ?: e.javaClass.simpleName
+                    Log.e(
+                        "Readly",
+                        "Car article failed in both readers for $url: engine=\"$engineFailure\" quick=\"$quickFailure\"",
                         e,
                     )
+                    IOException(CarErrorFormatter.combinedFailure(engineFailure, quickFailure), e)
                 }
                 postError(error, SiteBrowserPolicy.retryUrlForFailure(url))
             } finally {
@@ -2581,6 +2608,7 @@ class ReaderService : MediaBrowserService() {
         when (ReaderState.snapshot.status) {
             ReaderStatus.READING -> pauseReading()
             ReaderStatus.PAUSED -> resumeReading()
+            ReaderStatus.ERROR -> if (carQueue != null) resumeReading()
             else -> Unit
         }
     }
@@ -2597,6 +2625,13 @@ class ReaderService : MediaBrowserService() {
     }
 
     private fun resumeReading() {
+        if (ReaderState.snapshot.status == ReaderStatus.ERROR) {
+            val queue = carQueue
+            if (queue != null) {
+                startCarRead(queue.current)
+                return
+            }
+        }
         val current = synchronized(pipelineLock) { pipeline } ?: return
         if (ReaderState.snapshot.status != ReaderStatus.PAUSED) return
         if (voiceChangePending) {
@@ -3185,8 +3220,20 @@ class ReaderService : MediaBrowserService() {
             "Couldn't read aloud: ${e.javaClass.name}: ${e.message}"
         }
         Log.e("Readly", message, e)
+        pendingCarStart.set(null)
         setNoisyRegistered(false)
-        ReaderState.update { it.copy(status = ReaderStatus.ERROR, errorMessage = message, retryUrl = retryUrl) }
+        ReaderState.update {
+            it.copy(
+                status = ReaderStatus.ERROR,
+                currentText = "",
+                prevText = "",
+                nextText = "",
+                index = 0,
+                total = 0,
+                errorMessage = message,
+                retryUrl = retryUrl,
+            )
+        }
         mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         updateNotification()
         goIdle()
@@ -3502,13 +3549,14 @@ class ReaderService : MediaBrowserService() {
         } else {
             null
         }
+        val keepCarUiOnError = snap.status == ReaderStatus.ERROR && queue != null
         val state = when (snap.status) {
             ReaderStatus.READING -> PlaybackState.STATE_PLAYING
             ReaderStatus.PAUSED -> PlaybackState.STATE_PAUSED
             ReaderStatus.LOADING_VOICE, ReaderStatus.FETCHING, ReaderStatus.PREVIEWING ->
                 PlaybackState.STATE_BUFFERING
             ReaderStatus.FINISHED, ReaderStatus.IDLE, ReaderStatus.ASK -> PlaybackState.STATE_STOPPED
-            ReaderStatus.ERROR -> PlaybackState.STATE_ERROR
+            ReaderStatus.ERROR -> if (keepCarUiOnError) PlaybackState.STATE_PAUSED else PlaybackState.STATE_ERROR
         }
         try {
             mediaSession.setPlaybackState(
@@ -3527,16 +3575,18 @@ class ReaderService : MediaBrowserService() {
                     )
                     .apply {
                         if (queue != null) {
-                            addCustomAction(
-                                PlaybackState.CustomAction.Builder(
-                                    CUSTOM_SENTENCE_BACK, "Previous sentence", R.drawable.ic_sentence_back,
-                                ).build(),
-                            )
-                            addCustomAction(
-                                PlaybackState.CustomAction.Builder(
-                                    CUSTOM_SENTENCE_FORWARD, "Next sentence", R.drawable.ic_sentence_forward,
-                                ).build(),
-                            )
+                            if (!keepCarUiOnError) {
+                                addCustomAction(
+                                    PlaybackState.CustomAction.Builder(
+                                        CUSTOM_SENTENCE_BACK, "Previous sentence", R.drawable.ic_sentence_back,
+                                    ).build(),
+                                )
+                                addCustomAction(
+                                    PlaybackState.CustomAction.Builder(
+                                        CUSTOM_SENTENCE_FORWARD, "Next sentence", R.drawable.ic_sentence_forward,
+                                    ).build(),
+                                )
+                            }
                             val speed = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getFloat(KEY_SPEED, 1.0f)
                             addCustomAction(
                                 PlaybackState.CustomAction.Builder(
@@ -3556,12 +3606,15 @@ class ReaderService : MediaBrowserService() {
                     .apply { if (queue != null) setActiveQueueItemId(queue.index.toLong()) }
                     .apply {
                         // Android Auto shows this message on its playback screen.
-                        if (state == PlaybackState.STATE_ERROR) setErrorMessage(snap.errorMessage ?: "Couldn't read aloud.")
+                        if (state == PlaybackState.STATE_ERROR) {
+                            setErrorMessage(CarErrorFormatter.carMessage(snap.errorMessage))
+                        }
                     }
                     .build(),
             )
             syncQueue(queue)
             val title = notificationTitle(snap)
+            val carErrorLine = if (keepCarUiOnError) CarErrorFormatter.carMessage(snap.errorMessage) else null
             val sentence = snap.currentText.takeIf {
                 (snap.status == ReaderStatus.READING || snap.status == ReaderStatus.PAUSED) &&
                     it.isNotBlank() && isCarSentenceOn(this)
@@ -3578,19 +3631,26 @@ class ReaderService : MediaBrowserService() {
             }
             mediaSession.setMetadata(
                 MediaMetadata.Builder()
-                    // The car's big line: the sentence being read, or the title.
-                    .putString(MediaMetadata.METADATA_KEY_TITLE, sentence ?: title)
+                    // The car's big line: the error reason, the sentence being read, or the title.
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, carErrorLine ?: sentence ?: title)
                     // The car's small line under it.
                     .putString(
                         MediaMetadata.METADATA_KEY_ARTIST,
-                        speedLine ?: notice ?: if (sentence != null) title else siteLabel ?: "Readly",
+                        if (carErrorLine != null) {
+                            title.ifBlank { siteLabel ?: "Readly" }
+                        } else {
+                            speedLine ?: notice ?: if (sentence != null) title else siteLabel ?: "Readly"
+                        },
                     )
                     // The car's art square: the website's name.
                     .putBitmap(
                         MediaMetadata.METADATA_KEY_ALBUM_ART,
                         siteArtwork.forName(siteLabel ?: snap.host.ifBlank { null }),
                     )
-                    .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, notice ?: snap.host.ifBlank { "Readly" })
+                    .putString(
+                        MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,
+                        carErrorLine ?: notice ?: snap.host.ifBlank { "Readly" },
+                    )
                     .apply { if (progress != null) putLong(MediaMetadata.METADATA_KEY_DURATION, progress.durationMs) }
                     .build(),
             )
