@@ -99,4 +99,44 @@ class G2pTest {
             )
         }
     }
+
+    /** Output of Smart Voices persian_phones (f4d325a), before the voice renders audio. */
+    @Test
+    fun dornaReadingsMatchSmartVoicesThroughThePocketPlanner() {
+        val cases = checkNotNull(javaClass.getResourceAsStream("/pocket/dorna.tsv"))
+            .bufferedReader().use { it.readLines() }
+        assertTrue(cases.isNotEmpty())
+        val differences = mutableListOf<String>()
+        G2p.fromFiles(encoderFile, decoderFile).use { g2p ->
+            for (line in cases) {
+                val (text, expected) = line.split('\t')
+                val plan = PocketTextV2.planV2Chunks(
+                    PocketTextV2.normalizeForModel(text), PocketTuning(), g2p::phonemise,
+                    { it.split(' ').size }, { app.readly.text.LatinFa.phonemeOverrides()[it] },
+                )
+                val got = plan.chunks.joinToString(" ") { it.text }
+                if (got != PocketTextV2.stripEzafe(expected)) differences += "$text → $got"
+            }
+        }
+        assertEquals(differences.joinToString("\n"), 0, differences.size)
+    }
+
+    @Test
+    fun writtenVowelsAndContextOverrideTheWrongBaseButPreserveEzafe() {
+        assertEquals("gole1", DornaG2p.vowels("گُلِ", "gel"))
+        assertEquals("sadd", DornaG2p.vowels("سَدّ", "sod"))
+        assertEquals("dars", DornaG2p.vowels("دَرْس", "doros"))
+        assertEquals("گُل، گِل", PocketTextV2.normalizeForModel("گُل،گِل"))
+        val reading = DornaG2p.pronounce("گل قرمز توی باغ", { "gele1 qermez tuye baq" }, { null })
+        assertEquals("gole1", reading.phones.first())
+    }
+
+    @Test
+    fun aMergedWordDoesNotMoveTheNameToItsNeighbour() {
+        val raw = mapOf("سلام دنیا، ابی خواند" to "s/lamdony/a @abi xand",
+            "سلام دنیا،" to "s/lam donya", "ابی خواند" to "@abi xand")
+        val reading = DornaG2p.pronounce("سلام دنیا، ابی خواند", raw::getValue, { null })
+        assertEquals(listOf("salAm", "donyA", "?ebi", "xAnd"), reading.phones)
+        assertEquals(listOf(1, 1, 1, 1), reading.counts)
+    }
 }

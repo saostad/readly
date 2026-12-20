@@ -7,6 +7,7 @@ import ai.onnxruntime.OrtSession
 import android.os.SystemClock
 import android.util.Log
 import app.readly.text.LatinFa
+import app.readly.tts.pocket.DornaG2p
 import app.readly.tts.pocket.G2p
 import app.readly.tts.pocket.PocketAudio
 import app.readly.tts.pocket.PocketTextV2
@@ -167,23 +168,7 @@ class TinyAvaEngine(
             }
             val cleaned = PocketTextV2.cleanSentenceForG2p(piece)
             if (cleaned.isBlank()) continue
-            val phonemes = g2p.phonemise(cleaned)
-            val translated = PocketTextV2.translatePhonemes(phonemes)
-            val fa = PocketTextV2.faWords(piece)
-            val windowPh = PocketTextV2.dedupeRepeats(
-                fa,
-                translated.trim().split(Regex("\\s+")).filter { it.isNotEmpty() },
-            )
-            val counts = PocketTextV2.alignWords(fa, windowPh)
-            val finalPh = if (counts != null) {
-                PocketTextV2.applyOverrides(
-                    fa,
-                    windowPh,
-                    counts,
-                ) { word -> LatinFa.phonemeOverrides()[word] }.phonemeWords
-            } else {
-                windowPh
-            }
+            val finalPh = DornaG2p.pronounce(piece, g2p::phonemise) { LatinFa.phonemeOverrides()[it] }.phones
             for (word in finalPh) {
                 val phones = TinyAvaPhonemes.ge2peWordToIpaInContext(word, stressState)
                 if (phones.isNotEmpty()) {
@@ -215,25 +200,13 @@ class TinyAvaEngine(
                 }
                 continue
             }
-            val phonemes = g2p.phonemise(cleaned)
-            val translated = PocketTextV2.translatePhonemes(phonemes)
-            val fa = PocketTextV2.faWords(window)
-            val windowPh = PocketTextV2.dedupeRepeats(
-                fa,
-                translated.trim().split(Regex("\\s+")).filter { it.isNotEmpty() },
-            )
-            val counts = PocketTextV2.alignWords(fa, windowPh)
-            if (counts != null) {
-                val applied = PocketTextV2.applyOverrides(
-                    fa,
-                    windowPh,
-                    counts,
-                ) { word -> LatinFa.phonemeOverrides()[word] }
+            val reading = DornaG2p.pronounce(window, g2p::phonemise) { LatinFa.phonemeOverrides()[it] }
+            if (reading.counts != null) {
                 items.addAll(
                     TinyAvaPhonemes.attachWindowItems(
                         window,
-                        applied.phonemeWords,
-                        applied.counts,
+                        reading.phones,
+                        reading.counts,
                         stressState,
                     ),
                 )

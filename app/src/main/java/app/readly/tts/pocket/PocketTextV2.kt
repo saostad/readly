@@ -230,7 +230,7 @@ object PocketTextV2 {
      */
     fun normalizeForModel(text: String): String {
         if (isPhonemic(text)) return text
-        val out = NormalizeFa.normalize(text)
+        val out = NormalizeFa.normalize(text, keepMarks = true)
         if (!pythonBlank.matches(text) && out.isEmpty()) {
             throw IllegalArgumentException(
                 "normalisation emptied the text: \"${text.take(60)}\". If this is phoneme " +
@@ -613,19 +613,10 @@ object PocketTextV2 {
             var aligned = true
             var sawPhonemes = false
             for (window in g2pWindows(sentence, tuning.g2pWindowChars)) {
-                val phonemes = phonemise(cleanSentenceForG2p(window))
-                if (phonemes.isNotBlank()) sawPhonemes = true
-                val fa = faWords(window)
-                val windowPh = dedupeRepeats(fa, splitWords(translatePhonemes(phonemes)))
-                val windowCounts = alignWords(fa, windowPh)
-                if (windowCounts == null) {
-                    aligned = false
-                    phWords += windowPh
-                } else {
-                    val applied = applyOverrides(fa, windowPh, windowCounts, overrides)
-                    phWords += applied.phonemeWords
-                    counts += applied.counts
-                }
+                val reading = DornaG2p.pronounce(window, phonemise, overrides)
+                if (reading.phones.isNotEmpty()) sawPhonemes = true
+                phWords += reading.phones
+                if (reading.counts == null) aligned = false else counts += reading.counts
             }
             if (!sawPhonemes || phWords.all { it.isBlank() }) {
                 blanks += sentence
@@ -771,7 +762,7 @@ object PocketTextV2 {
         return stripped.isNotEmpty() && stripped.last() in breakChars
     }
 
-    private fun splitWords(text: String): List<String> =
+    internal fun splitWords(text: String): List<String> =
         wordsSplit.split(text).filter { it.isNotEmpty() }
 
     private fun strip(text: String): String =

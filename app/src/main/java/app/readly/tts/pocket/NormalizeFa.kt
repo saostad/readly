@@ -52,6 +52,7 @@ object NormalizeFa {
     // latter built with toChar so this source file stays plain ASCII.
     internal val UNICODE_WS = "[\\p{IsWhite_Space}" + 0x1C.toChar() + "-" + 0x1F.toChar() + "]"
 
+    internal const val MARKS = "َُِّْ"
     private val diacritics = Regex("[ً-ٰٕۖ-ۭٖ-ٟ]")
     private val invisibles = Regex("[\u200B\u200D\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD]")
     // [0-9] (not Nd): foldDigits has already run before numbersToWords, so only ASCII
@@ -85,23 +86,24 @@ object NormalizeFa {
     private const val MAX_NUMBER_DIGITS = 12
 
     /** Folds [text] onto the spelling the model was trained on. */
-    fun normalize(text: String): String {
+    fun normalize(text: String, keepMarks: Boolean = false): String {
         var t = Normalizer.normalize(text, Normalizer.Form.NFC)
         t = invisibles.replace(t, "")
-        t = diacritics.replace(t, "")
+        t = diacritics.replace(t) { if (keepMarks && it.value[0] in MARKS) it.value else "" }
         t = mapChars(t, charMap)
         t = foldDigits(t)
         t = t.replace("٬", "").replace("٫", ".")
         t = percent.replace(t, " درصد ")
         t = numbersToWords(t)
         t = mapChars(t, punctMap)
-        t = buildString(t.length) { for (c in t) append(if (c in allowed) c else ' ') }
+        t = buildString(t.length) { for (c in t) append(if (c in allowed || keepMarks && c in MARKS) c else ' ') }
         t = zwnjRun.replace(t, ZWNJ.toString())
         t = spacedZwnj.replace(t) { if (' ' in it.value) " " else ZWNJ.toString() }
         t = strayZwnj.replace(t, "")
         t = spaceBeforePunct.replace(t, "$1")
         t = repeatedPunct.replace(t, "$1")
         t = whitespace.replace(t, " ").trim()
+        if (keepMarks) t = t.replace(Regex("([$KEPT_PUNCT])(?=[$PERSIAN_LETTERS])"), "$1 ")
         return t.trimStart { it in KEPT_PUNCT || it == ' ' }
     }
 

@@ -379,6 +379,13 @@ licensing information; other voice models remain subject to their providers' ter
 The default Persian voice is powered by [tiny-ava](https://huggingface.co/mehdi-hf/tiny-ava)
 (Mehdi Allahyari / OncillaAI, CC BY 4.0).
 
+Both Pocket Farsi v2 and Tiny Ava use [Dorna G2P](https://huggingface.co/saostad/dorna-g2p/tree/c2ba9a875daa681fcd728e15a906566ce3b5a331)
+for offline Persian pronunciation. Readly carries the same context model, phrases, names and
+written vowel rules as Smart Voices. An app update refreshes those readings without replacing
+downloaded voices. To hear the current model, choose **Paste text** and try
+«اینجا رادیو دورنا است. صدای معین را در زمان معین می‌شنوید.»
+The **Sample** button in Voices plays a recording.
+
 ### Browse, search, and bookmarks
 
 **Filters & sort** above article lists controls unheard status, website, language,
