@@ -28,6 +28,11 @@ object PocketTuningPrefs {
             temperature = floatValue(values, ReaderService.KEY_POCKET_TEMPERATURE, defaults.temperature),
             eosThreshold = floatValue(values, ReaderService.KEY_POCKET_EOS_THRESHOLD, defaults.eosThreshold),
             framesAfterEos = intValue(values, ReaderService.KEY_POCKET_FRAMES_AFTER_EOS, defaults.framesAfterEos),
+            sentenceFallSemitones = floatValue(values, ReaderService.KEY_POCKET_SENTENCE_FALL_SEMITONES, defaults.sentenceFallSemitones),
+            sentenceFallMs = intValue(values, ReaderService.KEY_POCKET_SENTENCE_FALL_MS, defaults.sentenceFallMs),
+            pitchFloorHz = intValue(values, ReaderService.KEY_POCKET_PITCH_FLOOR_HZ, defaults.pitchFloorHz),
+            pitchCeilingHz = intValue(values, ReaderService.KEY_POCKET_PITCH_CEILING_HZ, defaults.pitchCeilingHz),
+            voicingThreshold = floatValue(values, ReaderService.KEY_POCKET_VOICING_THRESHOLD, defaults.voicingThreshold),
             decodeSteps = intValue(values, ReaderService.KEY_POCKET_DECODE_STEPS, defaults.decodeSteps),
         )
         return try {
@@ -46,6 +51,11 @@ object PocketTuningPrefs {
         ReaderService.KEY_POCKET_TEMPERATURE to tuning.temperature,
         ReaderService.KEY_POCKET_EOS_THRESHOLD to tuning.eosThreshold,
         ReaderService.KEY_POCKET_FRAMES_AFTER_EOS to tuning.framesAfterEos,
+        ReaderService.KEY_POCKET_SENTENCE_FALL_SEMITONES to tuning.sentenceFallSemitones,
+        ReaderService.KEY_POCKET_SENTENCE_FALL_MS to tuning.sentenceFallMs,
+        ReaderService.KEY_POCKET_PITCH_FLOOR_HZ to tuning.pitchFloorHz,
+        ReaderService.KEY_POCKET_PITCH_CEILING_HZ to tuning.pitchCeilingHz,
+        ReaderService.KEY_POCKET_VOICING_THRESHOLD to tuning.voicingThreshold,
         ReaderService.KEY_POCKET_DECODE_STEPS to tuning.decodeSteps,
     )
 

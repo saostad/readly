@@ -596,6 +596,7 @@ object PocketTextV2 {
         countTokens: (String) -> Int,
         overrides: (String) -> String? = { null },
         isStopped: () -> Boolean = { false },
+        original: String = normalized,
     ): V2Plan {
         val sentences = splitSentences(normalized)
         val chunks = mutableListOf<TextChunk>()
@@ -632,7 +633,13 @@ object PocketTextV2 {
             val pieces = planPieces(
                 phonemeClauses, countTokens, tuning.maxTokens, tuning.minTokens, sentenceEnd,
             )
-            chunks += pieces.map { TextChunk(stripEzafe(it.text), it.end) }
+            // Normalization folds an ellipsis into a period. Keep the original
+            // punctuation and apply the contour to the last piece only.
+            val source = if (index == sentences.lastIndex) original else sentence
+            val fullStop = sentenceEnd == PocketAudio.PieceEnd.SENTENCE && PocketIntonation.fullStop(source)
+            chunks += pieces.mapIndexed { i, piece ->
+                TextChunk(stripEzafe(piece.text), piece.end, fullStop && i == pieces.lastIndex)
+            }
         }
         return V2Plan(chunks, blanks, alignmentFallback)
     }

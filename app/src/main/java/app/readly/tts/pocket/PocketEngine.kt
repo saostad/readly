@@ -49,6 +49,11 @@ data class PocketTuning(
     val framesAfterEos: Int = 0,
     /** Sampler decode steps; 0 uses the model's own `sampler_decode_steps`. */
     val decodeSteps: Int = 0,
+    val sentenceFallSemitones: Float = 3f,
+    val sentenceFallMs: Int = 300,
+    val pitchFloorHz: Int = 100,
+    val pitchCeilingHz: Int = 400,
+    val voicingThreshold: Float = 0.63f,
 ) {
     /**
      * @throws IllegalArgumentException naming the `pocket.*` key of the
@@ -65,6 +70,11 @@ data class PocketTuning(
             "pocket.eos_threshold must be between -10 and 10"
         }
         require(framesAfterEos in 0..10) { "pocket.frames_after_eos must be between 0 and 10" }
+        require(sentenceFallSemitones in 0f..6f) { "pocket.sentence_fall_semitones must be in 0..6" }
+        require(sentenceFallMs in 100..600) { "pocket.sentence_fall_ms must be in 100..600" }
+        require(pitchFloorHz in 60..180) { "pocket.pitch_floor_hz must be in 60..180" }
+        require(pitchCeilingHz in 200..600) { "pocket.pitch_ceiling_hz must be in 200..600" }
+        require(voicingThreshold in 0.5f..1f) { "pocket.voicing_threshold must be in 0.5..1" }
         require(g2pWindowChars in 40..1000) {
             "pocket.g2p_window_chars must be between 40 and 1000"
         }
@@ -239,7 +249,10 @@ class PocketEngine(
             sequence {
                 for (chunk in chunks) {
                     if (isStopped()) break
-                    yield(PocketAudio.RawPiece(generateChunk(chunk.text, 0, isStopped), chunk.end))
+                    val audio = generateChunk(chunk.text, 0, isStopped)
+                    if (isStopped()) break
+                    if (chunk.fullStop) PocketIntonation.settle(audio, config.sampleRate, tuning)
+                    yield(PocketAudio.RawPiece(audio, chunk.end))
                 }
             },
             config.sampleRate,
@@ -363,6 +376,7 @@ class PocketEngine(
             { piece -> tokenizer.encode(PocketTextV2.stripEzafe(piece)).size },
             { word -> LatinFa.phonemeOverrides()[word] },
             { Thread.currentThread().isInterrupted },
+            original = clean,
         )
         if (Thread.currentThread().isInterrupted) throw InterruptedException()
         return V2PrefetchData(plan.chunks, plan.blanks, plan.alignmentFallback)
@@ -413,6 +427,7 @@ class PocketEngine(
             { piece -> tokenizer.encode(PocketTextV2.stripEzafe(piece)).size },
             { word -> LatinFa.phonemeOverrides()[word] },
             isStopped,
+            original = clean,
         )
         for (blank in plan.blanks) {
             Log.i("Readly", "Pocket: no phonemes for ${blank.take(40)}")
@@ -895,7 +910,7 @@ private data class PocketConfig(
 private data class BakedVoice(val name: String, val frames: Int, val conditioning: FloatArray)
 
 /** One text chunk to generate, plus how its end sounds. */
-internal data class TextChunk(val text: String, val end: PocketAudio.PieceEnd)
+internal data class TextChunk(val text: String, val end: PocketAudio.PieceEnd, val fullStop: Boolean = false)
 
 /**
  * A prefetched v2 front end: the chunk list (null when nothing was speakable),

@@ -216,7 +216,7 @@ class PocketTextV2Test {
         assertEquals(
             listOf(
                 TextChunk("m n", PocketAudio.PieceEnd.CLAUSE),
-                TextChunk("o p", PocketAudio.PieceEnd.SENTENCE),
+                TextChunk("o p", PocketAudio.PieceEnd.SENTENCE, fullStop = true),
             ),
             plan.chunks,
         )
@@ -254,7 +254,7 @@ class PocketTextV2Test {
         )
         assertTrue(plan.alignmentFallback)
         assertEquals(
-            listOf(TextChunk("onlyone", PocketAudio.PieceEnd.SENTENCE)),
+            listOf(TextChunk("onlyone", PocketAudio.PieceEnd.SENTENCE, fullStop = true)),
             plan.chunks,
         )
     }

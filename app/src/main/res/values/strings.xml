@@ -165,6 +165,16 @@
     <string name="pocket_eos_threshold_help">Lower ends each piece sooner, higher lets it run longer. −10 to 10, default −2.</string>
     <string name="pocket_frames_after_eos_label">Extra audio after the end</string>
     <string name="pocket_frames_after_eos_help">Keeps this many 80 ms frames after the voice says it is done, for clipped word endings. 0–10, default 0.</string>
+    <string name="pocket_sentence_fall_semitones_label">Sentence pitch drop (semitones)</string>
+    <string name="pocket_sentence_fall_semitones_help">Pocket v2 lowers high endings at full stops. 0 turns this off. Range 0–6, default 3.</string>
+    <string name="pocket_sentence_fall_ms_label">Ending length (ms)</string>
+    <string name="pocket_sentence_fall_ms_help">Shapes only the last voiced part of a statement. 100–600, default 300.</string>
+    <string name="pocket_pitch_floor_hz_label">Lowest tracked pitch (Hz)</string>
+    <string name="pocket_pitch_floor_hz_help">Lower limit for the ending detector. 60–180, default 100.</string>
+    <string name="pocket_pitch_ceiling_hz_label">Highest tracked pitch (Hz)</string>
+    <string name="pocket_pitch_ceiling_hz_help">Upper limit for the ending detector. 200–600, default 400.</string>
+    <string name="pocket_voicing_threshold_label">Voicing threshold</string>
+    <string name="pocket_voicing_threshold_help">Higher values exclude more breaths and noisy sounds. 0.5–1, default 0.63.</string>
     <string name="pocket_reset_defaults">Reset to defaults</string>
     <string name="pocket_enter_number">Enter a number.</string>
     <string name="dismiss_button">✕</string>
@@ -409,7 +419,7 @@
     <string name="settings_browse_voices_sub">English: %1$s · Persian: %2$s</string>
     <string name="settings_browse_voices_main_only">English / default: %1$s</string>
     <string name="settings_pocket_tuning_title">Pocket Farsi tuning parameters</string>
-    <string name="settings_pocket_tuning_sub">7 engine controls (tokens, variation, EOS) · Tap to edit</string>
+    <string name="settings_pocket_tuning_sub">Sentence endings, voice variation and chunk length</string>
     <string name="settings_text_norm_section">Text normalization</string>
     <string name="settings_extractor_section">Website extraction engine</string>
     <string name="settings_manage_sites_title">Manage website sources</string>

@@ -475,6 +475,11 @@ class SettingsActivity : Activity() {
             Field(ReaderService.KEY_POCKET_DECODE_STEPS, R.string.pocket_decode_steps_label, R.string.pocket_decode_steps_help, false, { it.decodeSteps.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(decodeSteps = it) } },
             Field(ReaderService.KEY_POCKET_EOS_THRESHOLD, R.string.pocket_eos_threshold_label, R.string.pocket_eos_threshold_help, true, { it.eosThreshold.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(eosThreshold = it) } },
             Field(ReaderService.KEY_POCKET_FRAMES_AFTER_EOS, R.string.pocket_frames_after_eos_label, R.string.pocket_frames_after_eos_help, false, { it.framesAfterEos.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(framesAfterEos = it) } },
+            Field(ReaderService.KEY_POCKET_SENTENCE_FALL_SEMITONES, R.string.pocket_sentence_fall_semitones_label, R.string.pocket_sentence_fall_semitones_help, true, { it.sentenceFallSemitones.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(sentenceFallSemitones = it) } },
+            Field(ReaderService.KEY_POCKET_SENTENCE_FALL_MS, R.string.pocket_sentence_fall_ms_label, R.string.pocket_sentence_fall_ms_help, false, { it.sentenceFallMs.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(sentenceFallMs = it) } },
+            Field(ReaderService.KEY_POCKET_PITCH_FLOOR_HZ, R.string.pocket_pitch_floor_hz_label, R.string.pocket_pitch_floor_hz_help, false, { it.pitchFloorHz.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(pitchFloorHz = it) } },
+            Field(ReaderService.KEY_POCKET_PITCH_CEILING_HZ, R.string.pocket_pitch_ceiling_hz_label, R.string.pocket_pitch_ceiling_hz_help, false, { it.pitchCeilingHz.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(pitchCeilingHz = it) } },
+            Field(ReaderService.KEY_POCKET_VOICING_THRESHOLD, R.string.pocket_voicing_threshold_label, R.string.pocket_voicing_threshold_help, true, { it.voicingThreshold.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(voicingThreshold = it) } },
         )
         var filling = false
         val editors = mutableListOf<Pair<Field, EditText>>()
