@@ -381,6 +381,12 @@ speech clarity for Pocket Farsi and Tiny Ava. The defaults match Smart Voices an
 Dorna Radio. They apply offline at synthesis time. Existing model downloads still
 work. Set reduction and clarity to zero to hear the original tone.
 
+Every release bundles the pronunciation model, names, phrases, marked words and
+speech profile from a single published Smart Voices commit. The release job runs
+the reading tests on those files and compares them with the signed APK. The APK
+records that commit in `app/readly/persian/source.txt`. Builds without
+`-PreadlyVersionCode` use the checked-in offline snapshot.
+
 The default Persian voice is powered by [tiny-ava](https://huggingface.co/mehdi-hf/tiny-ava)
 (Mehdi Allahyari / OncillaAI, CC BY 4.0).
 

@@ -474,3 +474,62 @@ tasks.register("checkPhononNativeLib") {
 tasks.matching { it.name == "packageDebug" || it.name == "packageRelease" }.configureEach {
     dependsOn("checkPhononNativeLib")
 }
+
+// Versioned builds ship the five compatible assets from one Smart Voices release.
+// Ordinary development and offline tests use the checked-in snapshot.
+if (providers.gradleProperty("readlyVersionCode").isPresent) {
+    val tags = providers.exec {
+        commandLine(
+            "git", "ls-remote", "--refs", "--tags", "--sort=-version:refname",
+            "https://github.com/saostad/smart-voices.git", "refs/tags/v*",
+        )
+    }.standardOutput.asText
+    val releaseSha = tags.map { lines ->
+        lines.lineSequence().firstOrNull {
+            it.matches(Regex("""[0-9a-f]{40}\s+refs/tags/v\d+\.\d+\.\d+"""))
+        }?.substringBefore('\t') ?: throw GradleException("No stable Smart Voices release found.")
+    }
+    val resources = layout.buildDirectory.dir("generated/readlyResources")
+    val checkedIn = layout.projectDirectory.dir("src/main/resources")
+    val persianPath = "app/readly/persian"
+    val speechFiles = listOf("artists.tsv", "context.json", "marked.tsv", "phrases.tsv", "speech.json")
+    val bundle = tasks.register("bundlePersianSpeech") {
+        inputs.property("smartVoicesCommit", releaseSha)
+        inputs.dir(checkedIn)
+        outputs.dir(resources)
+        doLast {
+            val destination = resources.get().asFile
+            val revision = releaseSha.get()
+            if (!destination.deleteRecursively()) throw GradleException("Cannot clear generated Readly resources")
+            checkedIn.asFile.copyRecursively(destination)
+            val persian = destination.resolve(persianPath)
+            for (name in speechFiles) {
+                logger.lifecycle("Bundling $name from Smart Voices $revision")
+                val url = "https://raw.githubusercontent.com/saostad/smart-voices/$revision/assets/persian/$name"
+                val file = persian.resolve(name)
+                URI(url).toURL().openStream().use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (file.length() == 0L) throw GradleException("Empty Smart Voices asset: $name")
+            }
+            persian.resolve("source.txt").writeText(revision)
+        }
+    }
+    android.sourceSets.getByName("main").resources.setSrcDirs(listOf(resources))
+    tasks.named("preBuild") { dependsOn(bundle) }
+    tasks.matching { it.name == "assembleDebug" }.configureEach {
+        val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+        doLast {
+            ZipFile(apk.get().asFile).use { zip ->
+                for (name in speechFiles + "source.txt") {
+                    val file = resources.get().file("$persianPath/$name").asFile
+                    val entry = zip.getEntry("$persianPath/${file.name}")
+                        ?: throw GradleException("Missing Persian asset in Readly APK: ${file.name}")
+                    if (!zip.getInputStream(entry).use { it.readBytes() }.contentEquals(file.readBytes())) {
+                        throw GradleException("Incorrect Persian asset in Readly APK: ${file.name}")
+                    }
+                }
+            }
+        }
+    }
+}

@@ -38,6 +38,7 @@ internal fun speechStore(
     parseUpdate = { bytes, _, _ -> DornaSpeech.parse(bytes.toString(Charsets.UTF_8)) },
     isPolicyError = { it is IllegalArgumentException || it is JSONException },
     sameContent = { a, b -> a == b },
+    immutableVersions = true,
     onWarn = warn,
 )
 

@@ -223,6 +223,7 @@ class VersionedRuleStore<P : Any>(
     private val isPolicyError: (Throwable) -> Boolean,
     private val sameContent: (candidate: P, current: P) -> Boolean,
     private val validateCandidate: ((P) -> String?)? = null,
+    private val immutableVersions: Boolean = false,
     private val migratedThrottle: (() -> MigratedThrottle?)? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val onWarn: (String) -> Unit = { android.util.Log.w("Readly", it) },
@@ -283,6 +284,14 @@ class VersionedRuleStore<P : Any>(
                 }
             }
         }
+        val snapshot = cached
+        if (snapshot != null && immutableVersions &&
+            compareVersions(versionOf(snapshot), versionOf(bundled)) == 0 && snapshot != bundled
+        ) {
+            policyNotice = "${labels.cachedNoun} conflicts with ${labels.bundledNoun} " +
+                "${versionOf(bundled)}, using ${labels.bundledNoun}"
+            cached = null
+        }
         // Select the newer validated rules so an app upgrade with fresher
         // bundled rules wins over an older cache; a newer or equal cache is
         // retained. Equal versions prefer the cache, which was verified from
@@ -341,7 +350,15 @@ class VersionedRuleStore<P : Any>(
                             "keeping ${versionOf(snapshotPolicy)}",
                     )
                 }
-                if (compareVersions(versionOf(candidate), versionOf(snapshotPolicy)) < 0) {
+                val order = compareVersions(versionOf(candidate), versionOf(snapshotPolicy))
+                if (immutableVersions && order == 0 && candidate != snapshotPolicy) {
+                    return fail(
+                        now,
+                        "${labels.updateNoun} changed without a version increase, " +
+                            "keeping ${versionOf(snapshotPolicy)}",
+                    )
+                }
+                if (order < 0) {
                     return fail(
                         now,
                         "${labels.updateNoun} rejected: candidate version " +

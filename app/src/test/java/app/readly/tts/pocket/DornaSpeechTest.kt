@@ -47,6 +47,18 @@ class DornaSpeechTest {
         assertTrue(audio.all { it.isFinite() })
     }
 
+    @Test fun sameVersionWithDifferentDataCannotOverrideTheBundledProfileOnStartup() {
+        val cache = Storage()
+        val edited = JSONObject(DornaSpeech.bundled.json)
+        edited.getJSONObject("words").put("هلو", "helu")
+        cache.data = edited.toString()
+        val warnings = mutableListOf<String>()
+        val store = speechStore(cache, { error("Offline") }, { warnings.add(it) })
+        assertEquals(DornaSpeech.bundled, store.policy())
+        assertNotNull(store.startupNotice)
+        assertTrue(warnings.isNotEmpty())
+    }
+
     @Test fun validatedUpdatesSurviveOfflineRestartsAndBadDownloads() {
         val storage = Storage()
         val newer = JSONObject(DornaSpeech.bundled.json).put("version", "1000.1")
@@ -68,7 +80,9 @@ class DornaSpeechTest {
         val saved = storage.data
         val bad = JSONObject(response)
         bad.getJSONObject("pocket24k").put("dornA", "AA==")
-        for (candidate in listOf(bad.toString(), DornaSpeech.bundled.json, "{")) {
+        val reissued = JSONObject(response)
+        reissued.getJSONObject("words").put("دانه", "dAneye1")
+        for (candidate in listOf(reissued.toString(), bad.toString(), DornaSpeech.bundled.json, "{")) {
             response = candidate
             assertTrue(rebooted.checkForUpdates(manual = true) is RuleUpdateResult.Failed)
             assertEquals(saved, storage.data)
