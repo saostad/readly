@@ -1,5 +1,6 @@
 package app.readly.model
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -8,6 +9,19 @@ import org.junit.Before
 import org.junit.Test
 
 class VoiceCatalogTest {
+
+    private fun checkDornaModel(pack: VoicePack) {
+        val json = javaClass.getResourceAsStream("/app/readly/persian/models.json")!!
+            .bufferedReader().use { it.readText() }
+        val model = JSONObject(json).getJSONObject(pack.id)
+        val sha = model.getString("sha256")
+        val dir = if (sha == model.getString("original")) pack.id else "${pack.id}-$sha"
+        assertEquals(dir, pack.topDir)
+        assertEquals(model.getLong("size"), pack.sizeBytes)
+        assertEquals(model.getString("url"), pack.url)
+        assertEquals(sha, pack.sha256)
+        assertTrue(pack.downloadable)
+    }
 
     @Before
     fun loadCatalog() = TestVoices.loadCatalog()
@@ -373,19 +387,8 @@ class VoiceCatalogTest {
         assertEquals("Parisa", tinyAva.variant)
         assertEquals(setOf("fa"), tinyAva.languages())
         assertEquals(listOf("Parisa"), tinyAva.speakers)
-        assertEquals("tiny-ava", tinyAva.topDir)
+        checkDornaModel(tinyAva)
         assertEquals("tiny-ava-parisa.onnx", tinyAva.modelFile)
-        assertEquals(21_361_734L, tinyAva.sizeBytes)
-        assertEquals(21, tinyAva.sizeMb)
-        assertEquals(
-            "90418714f60c1095beb2249993725c5eb63bfb0a0aaaf43d6c0a32613602f45e",
-            tinyAva.sha256,
-        )
-        assertTrue(tinyAva.downloadable)
-        assertEquals(
-            "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-parisa.onnx",
-            tinyAva.url,
-        )
         assertEquals(app.readly.R.raw.sample_tiny_ava, tinyAva.sampleRes)
     }
 
@@ -397,18 +400,8 @@ class VoiceCatalogTest {
         assertEquals("v2", pocket.variant)
         assertEquals(setOf("fa"), pocket.languages())
         assertEquals(listOf("Voice A"), pocket.speakers)
-        assertEquals("pocket-farsi-v2", pocket.topDir)
+        checkDornaModel(pocket)
         assertEquals("pocket-farsi-v2.onnx", pocket.modelFile)
-        assertEquals(226378457L, pocket.sizeBytes)
-        assertEquals(
-            "53a49a5d2fdf94832a0163939c38eb638789ae1f1678dccdd539240dffcf4703",
-            pocket.sha256,
-        )
-        assertTrue(pocket.downloadable)
-        assertEquals(
-            "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v2/pocket-farsi-v2.onnx",
-            pocket.url,
-        )
         assertEquals(app.readly.R.raw.sample_pocket_farsi_v2, pocket.sampleRes)
     }
 

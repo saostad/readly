@@ -9,7 +9,6 @@ import android.util.Log
 import app.readly.model.VoiceCatalog
 import app.readly.model.VoiceModelStore
 import app.readly.playback.ReaderService
-import app.readly.tts.pocket.G2p
 import app.readly.tts.pocket.PocketTuningPrefs
 import java.io.File
 import java.util.concurrent.Callable
@@ -130,22 +129,12 @@ class EngineManager(appContext: Context) {
      * throws.
      */
     fun prefetch(packId: String, text: String) {
-        try {
-            engineSnapshot[packId]?.prefetch(text)
-        } catch (_: Exception) {
-            // Prefetch never fails synthesis.
-        }
+        engineSnapshot[packId]?.prefetch(text)
     }
 
     /** Cancels prefetched work on every loaded engine. Non-blocking. */
     fun cancelPrefetch() {
-        for (engine in engineSnapshot.values) {
-            try {
-                engine.cancelPrefetch()
-            } catch (_: Exception) {
-                // Prefetch never fails playback control.
-            }
-        }
+        for (engine in engineSnapshot.values) engine.cancelPrefetch()
     }
 
     /** Closes every loaded engine on `readly-tts`. Blocks the caller. */
@@ -194,8 +183,13 @@ class EngineManager(appContext: Context) {
         }
         val pack = VoiceCatalog.byId(packId) ?: throw IllegalStateException("Unknown voice pack $packId")
         val store = VoiceModelStore(pack, File(app.noBackupFilesDir, "voices"), VoiceModelStore::httpUrlOpener)
-        // Pocket v2 pronounces through the G2P in app assets; v1 never calls this.
-        val engine = SpeechEngine(store, { G2p.fromAssets(app.assets) }, tuning)
+        // Only Pocket v2 uses the shared Dorna pronunciation cache.
+        val engine = SpeechEngine(store, { error ->
+            Log.w("Readly", "fallback=true attempted=persian_prefetch reason=${error.javaClass.simpleName} taken=inline_synthesis")
+            Handler(Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(app, "Persian prefetch failed. Preparing the next sentence during playback.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }, tuning)
         engines[packId] = EngineSlot(engine, engine.sampleRate)
         while (engines.size > MAX_ENGINES) {
             val eldest = engines.entries.iterator().next()

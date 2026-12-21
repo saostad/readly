@@ -5,10 +5,8 @@ import android.util.Log
 import app.readly.model.VoiceFamily
 import app.readly.model.VoiceModelStore
 import app.readly.tts.phonon.PhononEngine
-import app.readly.tts.pocket.G2p
-import app.readly.tts.pocket.PocketEngine
+import app.readly.tts.pocket.DornaEngine
 import app.readly.tts.pocket.PocketTuning
-import app.readly.tts.tinyava.TinyAvaEngine
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
@@ -34,7 +32,7 @@ import java.util.Locale
  */
 class SpeechEngine(
     store: VoiceModelStore,
-    g2pProvider: (() -> G2p)? = null,
+    onPrefetchError: (Throwable) -> Unit,
     /** Persian mastering and Pocket generation settings. */
     val pocketTuning: PocketTuning = PocketTuning(),
 ) : Closeable {
@@ -42,38 +40,23 @@ class SpeechEngine(
     private val pack = store.pack
     private val dir = store.modelDir.absolutePath
     private val tts: OfflineTts?
-    private val tinyAva: TinyAvaEngine?
-    private val pocket: PocketEngine?
+    private val persian: DornaEngine?
     private val phonon: PhononEngine?
 
     init {
         if (!store.isInstalled()) throw IllegalStateException("Voice model is not installed")
         val startMs = SystemClock.elapsedRealtime()
         when (pack.family) {
-            VoiceFamily.TINY_AVA -> {
-                tinyAva = try {
-                    TinyAvaEngine(File(store.modelDir, pack.modelFile), g2pProvider, pocketTuning)
+            VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> {
+                persian = try {
+                    DornaEngine(File(store.modelDir, pack.modelFile), pack.family == VoiceFamily.POCKET,
+                        pocketTuning, onPrefetchError)
                 } catch (e: Exception) {
-                    throw IOException(loadError(dir, e), e)
+                    throw IOException("Could not load the Persian engine. Check the voice download and update Readly.", e)
                 } catch (e: LinkageError) {
-                    throw IOException(loadError(dir, e), e)
+                    throw IOException("Could not load the Persian engine. Update Readly.", e)
                 }
                 tts = null
-                pocket = null
-                phonon = null
-            }
-            VoiceFamily.POCKET -> {
-                pocket = try {
-                    PocketEngine(File(store.modelDir, pack.modelFile), g2pProvider, pocketTuning)
-                } catch (e: Exception) {
-                    throw IOException(loadError(dir, e), e)
-                } catch (e: LinkageError) {
-                    // A missing libonnxruntime4j_jni.so surfaces as UnsatisfiedLinkError,
-                    // not Exception; loadError names the missing library.
-                    throw IOException(loadError(dir, e), e)
-                }
-                tts = null
-                tinyAva = null
                 phonon = null
             }
             VoiceFamily.PHONON -> {
@@ -87,8 +70,7 @@ class SpeechEngine(
                     throw IOException(loadError(dir, e), e)
                 }
                 tts = null
-                tinyAva = null
-                pocket = null
+                persian = null
             }
             else -> {
                 tts = try {
@@ -99,8 +81,7 @@ class SpeechEngine(
                     // Missing native libs surface as UnsatisfiedLinkError, not Exception.
                     throw IOException(loadError(dir, e), e)
                 }
-                tinyAva = null
-                pocket = null
+                persian = null
                 phonon = null
             }
         }
@@ -109,7 +90,7 @@ class SpeechEngine(
 
     /** Sample rate of [synthesize] output. */
     val sampleRate: Int
-        get() = phonon?.sampleRate ?: tinyAva?.sampleRate ?: pocket?.sampleRate ?: tts!!.sampleRate()
+        get() = phonon?.sampleRate ?: persian?.sampleRate ?: tts!!.sampleRate()
 
     /**
      * Synthesizes [text] to mono float PCM. Generation stops early (returning audio so far)
@@ -131,10 +112,7 @@ class SpeechEngine(
                 "(0..${speakers.size - 1})"
         }
         if (text.isBlank()) return FloatArray(0)
-        // Tiny Ava ignores lang (Persian only) and logs its own synthesize line.
-        tinyAva?.let { return it.synthesize(text, speed, isStopped, onChunk) }
-        // Pocket ignores lang (Persian only) and logs its own synthesize line.
-        pocket?.let { return it.synthesize(text, speed, isStopped, onChunk) }
+        persian?.let { return it.synthesize(text, speed, isStopped, onChunk) }
         // Phonon ignores lang too (English only) and logs its own synthesize line.
         phonon?.let { return it.synthesize(text, speakerId, speed, isStopped, onChunk) }
         val sherpa = tts ?: error("no speech engine is loaded")
@@ -171,33 +149,13 @@ class SpeechEngine(
      * chunk's synthesis can reuse it. Thread-safe (may be called from any
      * thread); no-op unless this is a Pocket v2 voice. Never throws.
      */
-    fun prefetch(text: String) {
-        try {
-            pocket?.prefetch(text)
-        } catch (_: Exception) {
-            // Prefetch never fails synthesis.
-        }
-    }
-
-    /** Cancels any prefetched work. Thread-safe; never throws. */
-    fun cancelPrefetch() {
-        try {
-            pocket?.cancelPrefetch()
-        } catch (_: Exception) {
-            // Prefetch never fails synthesis.
-        }
-    }
+    fun prefetch(text: String) { persian?.prefetch(text) }
+    fun cancelPrefetch() { persian?.cancelPrefetch() }
 
     override fun close() {
-        if (phonon != null) {
-            phonon.close()
-        } else if (tinyAva != null) {
-            tinyAva.close()
-        } else if (pocket != null) {
-            pocket.close()
-        } else {
-            tts?.release()
-        }
+        phonon?.close()
+        persian?.close()
+        tts?.release()
     }
 
     private fun buildConfig(dir: String): OfflineTtsConfig {

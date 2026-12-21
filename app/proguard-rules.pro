@@ -8,3 +8,7 @@
 -keep class * implements com.sun.jna.** { *; }
 -keep class app.readly.tts.phonon.** { *; }
 -dontwarn java.awt.**
+
+# Native function names and JNA callback methods form the Persian speech ABI.
+-keep interface app.readly.tts.pocket.DornaLibrary { *; }
+-keep interface app.readly.tts.pocket.DornaFrame { *; }

@@ -390,9 +390,11 @@ records that commit in `app/readly/persian/source.txt`. Builds without
 The default Persian voice is powered by [tiny-ava](https://huggingface.co/mehdi-hf/tiny-ava)
 (Mehdi Allahyari / OncillaAI, CC BY 4.0).
 
-Both Pocket Farsi v2 and Tiny Ava use [Dorna G2P 2](https://github.com/saostad/smart-voices/tree/27b20dafc5d8a8105e1dd83a1625e2369df9ddcd/training/persian)
-for offline Persian pronunciation. Readly carries the same context model, phrases, names and
-written vowel rules as Smart Voices. Readly bundles the [Persian speech profile](https://github.com/saostad/smart-voices/blob/main/assets/persian/speech.json)
+Pocket Farsi v2 and Tiny Ava run the same offline Rust speech engine as Smart Voices.
+[The release pin](dorna.json) selects the ARM64 library, pronunciation data and voice
+catalog. Gradle uses Python 3 and curl to verify and unpack the release. For an offline
+build, pass `-PdornaArchive=/path/to/dorna-android-arm64.zip` with the matching archive.
+Readly bundles the [Persian speech profile](https://github.com/saostad/smart-voices/blob/main/assets/persian/speech.json)
 and checks for word and cadence corrections daily while in use. Advanced Pocket settings
 let you turn off automatic checks, see the version or check immediately. The check
 requests a fixed public file from GitHub and sends no reading text. A verified cached

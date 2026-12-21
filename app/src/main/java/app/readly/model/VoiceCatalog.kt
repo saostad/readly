@@ -115,6 +115,18 @@ data class VoicePack(
  * `Application.onCreate` before anything touches [ALL]; tests use [loadForTests].
  */
 object VoiceCatalog {
+    private val models = org.json.JSONObject(
+        requireNotNull(VoiceCatalog::class.java.getResourceAsStream("/app/readly/persian/models.json")) {
+            "Missing Persian weight catalog. Reinstall Readly."
+        }.bufferedReader().use { it.readText() },
+    )
+    private fun modelDir(id: String): String {
+        val record = models.getJSONObject(id)
+        val sha = record.getString("sha256")
+        require(sha.matches(Regex("[a-f0-9]{64}"))) { "Invalid Persian voice revision." }
+        return if (sha == record.getString("original")) id else "$id-$sha"
+    }
+
     /** Fresh installs download this pack. */
     const val DEFAULT_ID = "supertonic-2"
 
@@ -248,15 +260,15 @@ object VoiceCatalog {
             voiceName = null,
             family = VoiceFamily.TINY_AVA,
             archive = "",
-            sizeBytes = 21_361_734L,
-            sha256 = "90418714f60c1095beb2249993725c5eb63bfb0a0aaaf43d6c0a32613602f45e",
-            topDir = "tiny-ava",
+            sizeBytes = models.getJSONObject("tiny-ava").getLong("size"),
+            sha256 = models.getJSONObject("tiny-ava").getString("sha256"),
+            topDir = modelDir("tiny-ava"),
             modelFile = "tiny-ava-parisa.onnx",
             speakers = listOf("Parisa"),
             rtfNote = "Very fast, lightweight Persian",
             sampleRes = R.raw.sample_tiny_ava,
             lang = "fa",
-            fileUrl = "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-parisa.onnx",
+            fileUrl = models.getJSONObject("tiny-ava").getString("url"),
         ),
         VoicePack(
             id = "pocket-farsi-v2",
@@ -265,15 +277,15 @@ object VoiceCatalog {
             voiceName = null,
             family = VoiceFamily.POCKET,
             archive = "",
-            sizeBytes = 226378457L,
-            sha256 = "53a49a5d2fdf94832a0163939c38eb638789ae1f1678dccdd539240dffcf4703",
-            topDir = "pocket-farsi-v2",
+            sizeBytes = models.getJSONObject("pocket-farsi-v2").getLong("size"),
+            sha256 = models.getJSONObject("pocket-farsi-v2").getString("sha256"),
+            topDir = modelDir("pocket-farsi-v2"),
             modelFile = "pocket-farsi-v2.onnx",
             speakers = listOf("Voice A"),
             rtfNote = "Speed on phones not measured yet",
             sampleRes = R.raw.sample_pocket_farsi_v2,
             lang = "fa",
-            fileUrl = "https://huggingface.co/saostad/readly-voices/resolve/main/pocket-farsi-v2/pocket-farsi-v2.onnx",
+            fileUrl = models.getJSONObject("pocket-farsi-v2").getString("url"),
         ),
         VoicePack(
             id = "phonon-31m-en",

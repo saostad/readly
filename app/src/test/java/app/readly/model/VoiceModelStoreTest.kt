@@ -75,13 +75,13 @@ class VoiceModelStoreTest {
     fun isInstalled_tinyAvaPack_needsOnlyOnnxAndMarker() {
         val tinyAva = VoiceCatalog.byId("tiny-ava")!!
         val base = temp.newFolder("voices")
-        touch(base, "tiny-ava/tiny-ava-parisa.onnx")
+        touch(base, "${tinyAva.topDir}/tiny-ava-parisa.onnx")
         val store = VoiceModelStore(tinyAva, base, { _, _ -> error("must not download") })
 
         assertFalse(store.isInstalled())
-        touch(base, "tiny-ava/.complete")
+        touch(base, "${tinyAva.topDir}/.complete")
         assertTrue(store.isInstalled())
-        assertEquals(File(base, "tiny-ava"), store.modelDir)
+        assertEquals(File(base, tinyAva.topDir), store.modelDir)
     }
 
     @Test
@@ -108,13 +108,13 @@ class VoiceModelStoreTest {
     fun isInstalled_pocketV2Pack_needsOnlyOnnxAndMarker() {
         val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         val base = temp.newFolder("voices")
-        touch(base, "pocket-farsi-v2/pocket-farsi-v2.onnx")
+        touch(base, "${pocket.topDir}/pocket-farsi-v2.onnx")
         val store = VoiceModelStore(pocket, base, { _, _ -> error("must not download") })
 
         assertFalse(store.isInstalled())
-        touch(base, "pocket-farsi-v2/.complete")
+        touch(base, "${pocket.topDir}/.complete")
         assertTrue(store.isInstalled())
-        assertEquals(File(base, "pocket-farsi-v2"), store.modelDir)
+        assertEquals(File(base, pocket.topDir), store.modelDir)
     }
 
     @Test
@@ -129,9 +129,9 @@ class VoiceModelStoreTest {
         store.install(progress = { stage, _, _ -> stages.add(stage) }, cancelled = { false })
 
         assertTrue(store.isInstalled())
-        assertEquals("fake-onnx-model", File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readText())
-        assertTrue(File(base, "pocket-farsi-v2/.complete").isFile)
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertEquals("fake-onnx-model", File(base, "${pocket.topDir}/pocket-farsi-v2.onnx").readText())
+        assertTrue(File(base, "${pocket.topDir}/.complete").isFile)
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertTrue(stages.contains(InstallStage.DOWNLOADING))
         assertTrue(stages.contains(InstallStage.VERIFYING))
     }
@@ -151,7 +151,7 @@ class VoiceModelStoreTest {
         } catch (e: IOException) {
             assertEquals("Voice download is corrupted: expected SHA-256 $wrong, got $actual", e.message)
         }
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -173,7 +173,7 @@ class VoiceModelStoreTest {
                 e.message,
             )
         }
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -197,7 +197,7 @@ class VoiceModelStoreTest {
                 e.message,
             )
         }
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -515,11 +515,12 @@ class VoiceModelStoreTest {
     @Test
     fun anyInstalled_falseWhenEmpty_trueWhenAnyPackComplete() {
         val base = temp.newFolder("voices")
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         assertFalse(VoiceModelStore.anyInstalled(base))
         // Files without the marker don't count.
-        touch(base, "pocket-farsi-v2/pocket-farsi-v2.onnx")
+        touch(base, "${pocket.topDir}/pocket-farsi-v2.onnx")
         assertFalse(VoiceModelStore.anyInstalled(base))
-        touch(base, "pocket-farsi-v2/.complete")
+        touch(base, "${pocket.topDir}/.complete")
         assertTrue(VoiceModelStore.anyInstalled(base))
     }
 
@@ -528,13 +529,14 @@ class VoiceModelStoreTest {
         val base = temp.newFolder("voices")
         touch(base, "pocket-farsi-v1/pocket-farsi-v1.onnx")
         touch(base, "pocket-farsi-v1.tmp/pocket-farsi-v1.onnx")
-        touch(base, "pocket-farsi-v2/pocket-farsi-v2.onnx")
+        val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
+        touch(base, "${pocket.topDir}/pocket-farsi-v2.onnx")
 
         assertEquals(
             listOf("pocket-farsi-v1", "pocket-farsi-v1.tmp"),
             VoiceModelStore.deleteRetired(base),
         )
-        assertEquals(listOf("pocket-farsi-v2"), base.list()!!.toList())
+        assertEquals(listOf(pocket.topDir), base.list()!!.toList())
         assertEquals(emptyList<String>(), VoiceModelStore.deleteRetired(base))
         // A voice still offered must never be listed as retired.
         assertTrue(VoiceCatalog.ALL.none { it.topDir in VoiceCatalog.RETIRED_DIRS })
@@ -585,8 +587,8 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
-        assertTrue(File(base, "pocket-farsi-v2/.complete").isFile)
+        assertTrue(bytes.contentEquals(File(base, "${pocket.topDir}/pocket-farsi-v2.onnx").readBytes()))
+        assertTrue(File(base, "${pocket.topDir}/.complete").isFile)
         assertEquals(
             listOf(
                 "Voice download interrupted at 10 of 100 bytes " +
@@ -623,7 +625,7 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
+        assertTrue(bytes.contentEquals(File(base, "${pocket.topDir}/pocket-farsi-v2.onnx").readBytes()))
     }
 
     @Test
@@ -659,7 +661,7 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L, 10L, 10L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
+        assertTrue(bytes.contentEquals(File(base, "${pocket.topDir}/pocket-farsi-v2.onnx").readBytes()))
         assertDelays(slices, listOf(2_000L, 4_000L, 8_000L))
         assertEquals(
             listOf(
@@ -712,7 +714,7 @@ class VoiceModelStoreTest {
 
         assertEquals(listOf(0L, 10L, 20L, 30L, 40L, 50L, 60L), offsets)
         assertTrue(store.isInstalled())
-        assertTrue(bytes.contentEquals(File(base, "pocket-farsi-v2/pocket-farsi-v2.onnx").readBytes()))
+        assertTrue(bytes.contentEquals(File(base, "${pocket.topDir}/pocket-farsi-v2.onnx").readBytes()))
         // A fresh streak each time: every back-off is the first 2 s delay.
         assertDelays(slices, List(6) { 2_000L })
     }
@@ -749,8 +751,8 @@ class VoiceModelStoreTest {
         }
         assertEquals(listOf(0L, 10L, 10L, 10L, 10L, 10L), offsets)
         assertDelays(slices, listOf(2_000L, 4_000L, 8_000L, 16_000L, 30_000L))
-        assertFalse(File(base, "pocket-farsi-v2").exists())
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertFalse(File(base, pocket.topDir).exists())
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -787,8 +789,8 @@ class VoiceModelStoreTest {
         }
         assertEquals(121, slices.size)
         assertTrue(slices.all { it in 1..250L })
-        assertFalse(File(base, "pocket-farsi-v2").exists())
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertFalse(File(base, pocket.topDir).exists())
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertFalse(store.isInstalled())
     }
 
@@ -835,8 +837,8 @@ class VoiceModelStoreTest {
         } catch (e: CancellationException) {
             assertEquals("Voice download cancelled", e.message)
         }
-        assertFalse(File(base, "pocket-farsi-v2").exists())
-        assertFalse(File(base, "pocket-farsi-v2.tmp").exists())
+        assertFalse(File(base, pocket.topDir).exists())
+        assertFalse(File(base, "${pocket.topDir}.tmp").exists())
         assertFalse(store.isInstalled())
     }
 

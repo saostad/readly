@@ -65,6 +65,7 @@ android {
         // arm64-only: the pinned GeckoView AAR ships arm64 + armeabi-v7a +
         // x86_64; Readly ships arm64 only (same ndk abiFilter as before).
         jniLibs {
+            keepDebugSymbols += "**/libdorna.so"
             excludes += "lib/armeabi-v7a/**"
             excludes += "lib/x86/**"
             excludes += "lib/x86_64/**"
@@ -475,60 +476,40 @@ tasks.matching { it.name == "packageDebug" || it.name == "packageRelease" }.conf
     dependsOn("checkPhononNativeLib")
 }
 
-// Versioned builds ship the five compatible assets from one Smart Voices release.
-// Ordinary development and offline tests use the checked-in snapshot.
-if (providers.gradleProperty("readlyVersionCode").isPresent) {
-    val tags = providers.exec {
-        commandLine(
-            "git", "ls-remote", "--refs", "--tags", "--sort=-version:refname",
-            "https://github.com/saostad/smart-voices.git", "refs/tags/v*",
-        )
-    }.standardOutput.asText
-    val releaseSha = tags.map { lines ->
-        lines.lineSequence().firstOrNull {
-            it.matches(Regex("""[0-9a-f]{40}\s+refs/tags/v\d+\.\d+\.\d+"""))
-        }?.substringBefore('\t') ?: throw GradleException("No stable Smart Voices release found.")
-    }
-    val resources = layout.buildDirectory.dir("generated/readlyResources")
-    val checkedIn = layout.projectDirectory.dir("src/main/resources")
-    val persianPath = "app/readly/persian"
-    val speechFiles = listOf("artists.tsv", "context.json", "marked.tsv", "phrases.tsv", "speech.json")
-    val bundle = tasks.register("bundlePersianSpeech") {
-        inputs.property("smartVoicesCommit", releaseSha)
-        inputs.dir(checkedIn)
-        outputs.dir(resources)
-        doLast {
-            val destination = resources.get().asFile
-            val revision = releaseSha.get()
-            if (!destination.deleteRecursively()) throw GradleException("Cannot clear generated Readly resources")
-            checkedIn.asFile.copyRecursively(destination)
-            val persian = destination.resolve(persianPath)
-            for (name in speechFiles) {
-                logger.lifecycle("Bundling $name from Smart Voices $revision")
-                val url = "https://raw.githubusercontent.com/saostad/smart-voices/$revision/assets/persian/$name"
-                val file = persian.resolve(name)
-                URI(url).toURL().openStream().use { input ->
-                    file.outputStream().use { output -> input.copyTo(output) }
+// Both developer and release APKs use one verified code + data revision.
+// A local archive is accepted only when it matches the same checked-in pin.
+val dorna = layout.buildDirectory.dir("generated/dorna")
+val archive = providers.gradleProperty("dornaArchive")
+val bundleDorna = tasks.register<Exec>("bundlePersianSpeech") {
+    inputs.files(rootProject.file("dorna.json"), rootProject.file("scripts/dorna.py"))
+    inputs.dir("src/main/resources")
+    if (archive.isPresent) inputs.file(archive.get())
+    outputs.dir(dorna)
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/dorna.py", dorna.get().asFile.absolutePath)
+    if (archive.isPresent) args("--archive", archive.get())
+}
+android.sourceSets.getByName("main").apply {
+    resources.setSrcDirs(listOf(dorna.map { it.dir("resources") }))
+    jniLibs.srcDir(dorna.map { it.dir("jniLibs") })
+}
+tasks.named("preBuild") { dependsOn(bundleDorna) }
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+    val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+    doLast {
+        ZipFile(apk.get().asFile).use { zip ->
+            val path = "app/readly/persian"
+            val resources = dorna.get().dir("resources/$path").asFile
+            for (file in resources.listFiles() ?: error("Missing Persian speech data")) {
+                val entry = zip.getEntry("$path/${file.name}") ?: error("Missing ${file.name} in APK")
+                check(zip.getInputStream(entry).use { it.readBytes() }.contentEquals(file.readBytes())) {
+                    "Mismatched Persian speech file: ${file.name}"
                 }
-                if (file.length() == 0L) throw GradleException("Empty Smart Voices asset: $name")
             }
-            persian.resolve("source.txt").writeText(revision)
-        }
-    }
-    android.sourceSets.getByName("main").resources.setSrcDirs(listOf(resources))
-    tasks.named("preBuild") { dependsOn(bundle) }
-    tasks.matching { it.name == "assembleDebug" }.configureEach {
-        val apk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
-        doLast {
-            ZipFile(apk.get().asFile).use { zip ->
-                for (name in speechFiles + "source.txt") {
-                    val file = resources.get().file("$persianPath/$name").asFile
-                    val entry = zip.getEntry("$persianPath/${file.name}")
-                        ?: throw GradleException("Missing Persian asset in Readly APK: ${file.name}")
-                    if (!zip.getInputStream(entry).use { it.readBytes() }.contentEquals(file.readBytes())) {
-                        throw GradleException("Incorrect Persian asset in Readly APK: ${file.name}")
-                    }
-                }
+            val entry = zip.getEntry("lib/arm64-v8a/libdorna.so") ?: error("Missing Persian engine")
+            val expected = dorna.get().file("jniLibs/arm64-v8a/libdorna.so").asFile.readBytes()
+            check(zip.getInputStream(entry).use { it.readBytes() }.contentEquals(expected)) {
+                "Mismatched Persian native engine in APK"
             }
         }
     }
