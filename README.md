@@ -386,8 +386,13 @@ The default Persian voice is powered by [tiny-ava](https://huggingface.co/mehdi-
 
 Both Pocket Farsi v2 and Tiny Ava use [Dorna G2P 2](https://github.com/saostad/smart-voices/tree/27b20dafc5d8a8105e1dd83a1625e2369df9ddcd/training/persian)
 for offline Persian pronunciation. Readly carries the same context model, phrases, names and
-written vowel rules as Smart Voices. An app update refreshes those readings without replacing
-downloaded voices. To hear the current model, choose **Paste text** and try
+written vowel rules as Smart Voices. Readly bundles the [Persian speech profile](https://github.com/saostad/smart-voices/blob/main/assets/persian/speech.json)
+and checks for word and cadence corrections daily while in use. Advanced Pocket settings
+let you turn off automatic checks, see the version or check immediately. The check
+requests a fixed public file from GitHub and sends no reading text. A verified cached
+version works offline. Pocket v2 also uses the approved recording of «دُرنا».
+Tiny Ava uses its own voice. Engine changes still require an app update.
+You can keep your downloaded voices. Choose **Paste text** and try
 «اینجا رادیو دورنا است. صدای معین را در زمان معین می‌شنوید.»
 The **Sample** button in Voices plays a recording.
 

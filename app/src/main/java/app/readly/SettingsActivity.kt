@@ -459,6 +459,37 @@ class SettingsActivity : Activity() {
     }
 
     private fun buildPocketFields(box: LinearLayout) {
+        val updates = (application as ReadlyApp).speechUpdates
+        val key = app.readly.tts.pocket.AUTO_SPEECH
+        val row = SettingsWidgets.actionRow(
+            this, getString(R.string.speech_profile), "", getString(R.string.nyt_check_updates),
+        ) {}
+        fun paintSpeech() {
+            if (isFinishing || isDestroyed) return
+            val state = updates.uiState()
+            row.button.isEnabled = !state.checking
+            row.subtitleView.text = when {
+                state.checking -> getString(R.string.speech_checking)
+                !state.ready || state.startupError != null -> getString(R.string.speech_unavailable)
+                state.lastError != null || state.warning != null || state.coordinatorError != null ||
+                    state.startupNotice != null -> getString(R.string.speech_retained, state.version)
+                else -> getString(R.string.speech_version, state.version)
+            }
+        }
+        fun refresh(manual: Boolean) {
+            updates.checkUpdates(manual) { row.root.post { paintSpeech() } }
+            paintSpeech()
+        }
+        box.addView(SettingsWidgets.switchRow(
+            this, getString(R.string.speech_sync), getString(R.string.speech_sync_help), prefs.getBoolean(key, true),
+        ) { enabled ->
+            prefs.edit().putBoolean(key, enabled).apply()
+            if (enabled) refresh(false)
+        })
+        box.addView(row.root)
+        row.button.setOnClickListener { refresh(true) }
+        refresh(false)
+
         data class Field(
             val key: String,
             val labelRes: Int,

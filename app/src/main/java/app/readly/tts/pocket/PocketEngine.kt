@@ -251,14 +251,21 @@ class PocketEngine(
             return FloatArray(0)
         }
         val clampedSpeed = if (speed.isFinite()) speed.coerceIn(0.5f, 2.0f) else 1.0f
+        val speech = if (config.isV2 && config.sampleRate == 24_000) DornaSpeech.source() else null
         val finished = PocketAudio.finishSpeech(
             sequence {
-                for (chunk in chunks) {
+                for (original in chunks) {
                     if (isStopped()) break
-                    val audio = generateChunk(chunk.text, 0, isStopped)
-                    if (isStopped()) break
-                    if (chunk.fullStop) PocketIntonation.settle(audio, config.sampleRate, tuning)
-                    yield(PocketAudio.RawPiece(audio, chunk.end))
+                    for (chunk in speech?.pieces(original) ?: listOf(original)) {
+                        if (isStopped()) break
+                        val recorded = speech?.take(chunk.text)
+                        val audio = recorded ?: generateChunk(chunk.text, 0, isStopped)
+                        if (isStopped()) break
+                        if (recorded == null && chunk.fullStop) {
+                            PocketIntonation.settle(audio, config.sampleRate, tuning, speech ?: DornaSpeech.source())
+                        }
+                        yield(PocketAudio.RawPiece(audio, chunk.end))
+                    }
                 }
             },
             config.sampleRate,

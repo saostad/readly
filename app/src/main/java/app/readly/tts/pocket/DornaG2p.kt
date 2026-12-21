@@ -180,7 +180,10 @@ internal object DornaG2p {
             }
             if (match == null) i++ else for (reading in match.second) fixed[i++] = reading
         }
-        val predicted = words.indices.map { if (fixed[it] == null) predict(words, it) else null }
+        val speech = DornaSpeech.source()
+        val predicted = words.indices.map {
+            if (fixed[it] == null) speech.words[words[it]] ?: predict(words, it) else null
+        }
         var start = 0
         return windows.mapIndexed { index, window ->
             val end = start + parts[index].size

@@ -17,6 +17,11 @@ import app.readly.playback.ReaderService
 import app.readly.text.EnglishNormalizer
 import app.readly.text.NormalizerLog
 import app.readly.tts.EngineManager
+import app.readly.tts.pocket.AUTO_SPEECH
+import app.readly.tts.pocket.DornaSpeech
+import app.readly.tts.pocket.DornaUpdates
+import app.readly.tts.pocket.SPEECH_URL
+import app.readly.tts.pocket.speechStore
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -70,6 +75,8 @@ class ReadlyApp : Application() {
         // Initializes the shared rule store and runs one throttled automatic
         // check, all on readly-sites; returns immediately.
         siteRules.ensureStarted()
+        DornaSpeech.source = speechUpdates::current
+        speechUpdates.ensureStarted()
         NormalizerLog.warnSink = { message -> Log.w("Readly", "Pronunciation: $message") }
         NormalizerLog.errorSink = { message, e -> Log.e("Readly", "Pronunciation: $message", e) }
         // Compile the English pronunciation rules (and load the name lexicon when it is
@@ -142,6 +149,24 @@ class ReadlyApp : Application() {
      * never quits its thread.
      */
     val engines: EngineManager by lazy { EngineManager(this) }
+
+    internal val speechUpdates: DornaUpdates by lazy {
+        val warn: (String) -> Unit = {
+            Log.w("Readly", "fallback=true attempted=refresh_persian_speech reason=update_or_storage_error taken=keep_verified_data")
+        }
+        DornaUpdates(
+            factory = {
+                speechStore(
+                    AtomicJsonFileStore(File(noBackupFilesDir, "persian"), "speech.json", "status.json", "Persian speech"),
+                    FixedOriginDownloader(ArticleFetcher::httpUrlOpener, SPEECH_URL, "Persian speech")::download,
+                    warn,
+                )
+            },
+            enabled = { getSharedPreferences(ReaderService.PREFS_NAME, MODE_PRIVATE).getBoolean(AUTO_SPEECH, true) },
+            background = sitesExecutor::execute,
+            warn = warn,
+        )
+    }
 
     /** The in-flight voice install, or null when none is running. */
     @Volatile

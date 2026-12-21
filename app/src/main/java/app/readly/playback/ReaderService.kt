@@ -1674,6 +1674,7 @@ class ReaderService : MediaBrowserService() {
         documentId: String = "",
         startPage: Int = 0,
     ) {
+        (application as ReadlyApp).speechUpdates.onRead()
         stopPipeline()
         pendingAsk = null
         currentDocumentId = ""
