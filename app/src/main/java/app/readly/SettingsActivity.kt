@@ -468,6 +468,9 @@ class SettingsActivity : Activity() {
             val updated: (PocketTuning, String) -> PocketTuning?,
         )
         val fields = listOf(
+            Field(ReaderService.KEY_POCKET_NOISE_DB, R.string.pocket_noise_db_label, R.string.pocket_noise_db_help, true, { it.noiseDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(noiseDb = it) } },
+            Field(ReaderService.KEY_POCKET_NOISE_FLOOR_DB, R.string.pocket_noise_floor_db_label, R.string.pocket_noise_floor_db_help, true, { it.noiseFloorDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(noiseFloorDb = it) } },
+            Field(ReaderService.KEY_POCKET_PRESENCE_DB, R.string.pocket_presence_db_label, R.string.pocket_presence_db_help, true, { it.presenceDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(presenceDb = it) } },
             Field(ReaderService.KEY_POCKET_MAX_TOKENS, R.string.pocket_max_tokens_label, R.string.pocket_max_tokens_help, false, { it.maxTokens.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(maxTokens = it) } },
             Field(ReaderService.KEY_POCKET_MIN_TOKENS, R.string.pocket_min_tokens_label, R.string.pocket_min_tokens_help, false, { it.minTokens.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(minTokens = it) } },
             Field(ReaderService.KEY_POCKET_G2P_WINDOW_CHARS, R.string.pocket_g2p_window_label, R.string.pocket_g2p_window_help, false, { it.g2pWindowChars.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(g2pWindowChars = it) } },

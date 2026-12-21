@@ -35,7 +35,7 @@ import java.util.Locale
 class SpeechEngine(
     store: VoiceModelStore,
     g2pProvider: (() -> G2p)? = null,
-    /** The tuning the Pocket engine is built with (ignored by other voices). */
+    /** Persian mastering and Pocket generation settings. */
     val pocketTuning: PocketTuning = PocketTuning(),
 ) : Closeable {
 
@@ -52,7 +52,7 @@ class SpeechEngine(
         when (pack.family) {
             VoiceFamily.TINY_AVA -> {
                 tinyAva = try {
-                    TinyAvaEngine(File(store.modelDir, pack.modelFile), g2pProvider)
+                    TinyAvaEngine(File(store.modelDir, pack.modelFile), g2pProvider, pocketTuning)
                 } catch (e: Exception) {
                     throw IOException(loadError(dir, e), e)
                 } catch (e: LinkageError) {

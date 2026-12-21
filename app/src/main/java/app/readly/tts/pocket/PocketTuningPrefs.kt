@@ -22,6 +22,9 @@ object PocketTuningPrefs {
     fun load(values: Map<String, Any?>): PocketTuningLoad {
         val defaults = PocketTuning()
         val candidate = PocketTuning(
+            noiseDb = floatValue(values, ReaderService.KEY_POCKET_NOISE_DB, defaults.noiseDb),
+            noiseFloorDb = floatValue(values, ReaderService.KEY_POCKET_NOISE_FLOOR_DB, defaults.noiseFloorDb),
+            presenceDb = floatValue(values, ReaderService.KEY_POCKET_PRESENCE_DB, defaults.presenceDb),
             maxTokens = intValue(values, ReaderService.KEY_POCKET_MAX_TOKENS, defaults.maxTokens),
             minTokens = intValue(values, ReaderService.KEY_POCKET_MIN_TOKENS, defaults.minTokens),
             g2pWindowChars = intValue(values, ReaderService.KEY_POCKET_G2P_WINDOW_CHARS, defaults.g2pWindowChars),
@@ -45,6 +48,9 @@ object PocketTuningPrefs {
 
     /** Every stored value for [tuning], keyed for `SharedPreferences`. */
     fun values(tuning: PocketTuning): Map<String, Any> = mapOf(
+        ReaderService.KEY_POCKET_NOISE_DB to tuning.noiseDb,
+        ReaderService.KEY_POCKET_NOISE_FLOOR_DB to tuning.noiseFloorDb,
+        ReaderService.KEY_POCKET_PRESENCE_DB to tuning.presenceDb,
         ReaderService.KEY_POCKET_MAX_TOKENS to tuning.maxTokens,
         ReaderService.KEY_POCKET_MIN_TOKENS to tuning.minTokens,
         ReaderService.KEY_POCKET_G2P_WINDOW_CHARS to tuning.g2pWindowChars,
@@ -60,11 +66,15 @@ object PocketTuningPrefs {
     )
 
     /**
-     * True when a loaded engine must be rebuilt for [current] tuning: only a
-     * Pocket voice uses the tuning, so every other [family] keeps its engine.
+     * Both Persian synths use the mix. Only Pocket uses generation settings.
      */
     fun rebuildNeeded(family: VoiceFamily?, built: PocketTuning, current: PocketTuning): Boolean =
-        family == VoiceFamily.POCKET && built != current
+        when (family) {
+            VoiceFamily.POCKET -> built != current
+            VoiceFamily.TINY_AVA -> built.noiseDb != current.noiseDb ||
+                built.noiseFloorDb != current.noiseFloorDb || built.presenceDb != current.presenceDb
+            else -> false
+        }
 
     private fun intValue(values: Map<String, Any?>, key: String, default: Int): Int =
         (values[key] as? Number)?.toInt() ?: default

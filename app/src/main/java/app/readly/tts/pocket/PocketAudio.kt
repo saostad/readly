@@ -490,8 +490,9 @@ object PocketAudio {
         speed: Float,
         isStopped: () -> Boolean,
         onChunk: ((FloatArray) -> Unit)? = null,
+        tuning: PocketTuning? = null,
         clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
-    ): FinishedSpeech = finishSpeechWith(pieces, sampleRate, speed, isStopped, onChunk, clockMs, STANDARD_CHAIN)
+    ): FinishedSpeech = finishSpeechWith(pieces, sampleRate, speed, isStopped, onChunk, clockMs, STANDARD_CHAIN, tuning)
 
     /** Gentle variant of [finishSpeech] for Tiny Ava (relative silence trim + uncompressed mastering). */
     fun finishSpeechGentle(
@@ -500,8 +501,9 @@ object PocketAudio {
         speed: Float,
         isStopped: () -> Boolean,
         onChunk: ((FloatArray) -> Unit)? = null,
+        tuning: PocketTuning? = null,
         clockMs: () -> Long = { System.nanoTime() / 1_000_000 },
-    ): FinishedSpeech = finishSpeechWith(pieces, sampleRate, speed, isStopped, onChunk, clockMs, GENTLE_CHAIN)
+    ): FinishedSpeech = finishSpeechWith(pieces, sampleRate, speed, isStopped, onChunk, clockMs, GENTLE_CHAIN, tuning)
 
     private fun finishSpeechWith(
         pieces: Sequence<RawPiece>,
@@ -511,6 +513,7 @@ object PocketAudio {
         onChunk: ((FloatArray) -> Unit)?,
         clockMs: () -> Long,
         chain: FinishChain,
+        tuning: PocketTuning?,
     ): FinishedSpeech {
         val pauses = mapOf(
             PieceEnd.SENTENCE to FloatArray((chain.pauseSentenceMs / 1000.0 * sampleRate).toInt()),
@@ -560,6 +563,7 @@ object PocketAudio {
             } else {
                 masterChunk(piece, sampleRate)
             }
+            if (tuning != null) piece = Studio.process(piece, sampleRate, tuning)
             masterMs += clockMs() - t0
             if (heldTail == null && current.end == PieceEnd.MID && nextRaw != null && isStopped()) {
                 emit(piece)
@@ -737,7 +741,7 @@ object PocketAudio {
      * ceiling against float error. The look-ahead peak is a sliding-window maximum over
      * [n, n + lookAhead] with a monotonic deque, O(n).
      */
-    private fun applyLimiter(samples: FloatArray, sampleRate: Int): FloatArray {
+    internal fun applyLimiter(samples: FloatArray, sampleRate: Int): FloatArray {
         if (samples.isEmpty()) return FloatArray(0)
         val lookAhead = maxOf(1, (LIMITER_LOOKAHEAD_MS / 1000.0 * sampleRate).roundToInt())
         val release = 1.0 - exp(-1.0 / (LIMITER_RELEASE_MS / 1000.0 * sampleRate))

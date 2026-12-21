@@ -376,6 +376,11 @@ the [OCR model license](app/src/main/assets/ocr/LICENSE),
 [PDFBox notices](app/src/main/assets/pdfbox/NOTICE.txt), and the
 [Phonon documentation](tools/phonon/README.md) for included notices and
 licensing information; other voice models remain subject to their providers' terms.
+**Settings → Persian voice tuning** adjusts noise reduction, the noise ceiling and
+speech clarity for Pocket Farsi and Tiny Ava. The defaults match Smart Voices and
+Dorna Radio. They apply offline at synthesis time. Existing model downloads still
+work. Set reduction and clarity to zero to hear the original tone.
+
 The default Persian voice is powered by [tiny-ava](https://huggingface.co/mehdi-hf/tiny-ava)
 (Mehdi Allahyari / OncillaAI, CC BY 4.0).
 

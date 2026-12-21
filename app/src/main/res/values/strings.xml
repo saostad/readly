@@ -151,6 +151,12 @@
     <string name="persian_skipped_notice">Some text was skipped: the Persian voice can only read Persian and English letters.</string>
     <string name="pocket_tuning_invalid_notice">Persian voice settings were invalid and the defaults were used.</string>
     <string name="pocket_advanced_title">Persian voice (advanced)</string>
+    <string name="pocket_noise_db_label">Noise reduction (dB)</string>
+    <string name="pocket_noise_db_help">0–15, default 8. Set to 0 to turn off noise reduction.</string>
+    <string name="pocket_noise_floor_db_label">Noise ceiling (dBFS)</string>
+    <string name="pocket_noise_floor_db_help">−65 to −30, default −34. Lower if quiet words sound too soft.</string>
+    <string name="pocket_presence_db_label">Speech clarity (dB)</string>
+    <string name="pocket_presence_db_help">0–5, default 2.5. Set to 0 for the original tone.</string>
     <string name="pocket_max_tokens_label">Longest stretch (tokens)</string>
     <string name="pocket_max_tokens_help">Higher reads longer stretches in one breath. Too high and the voice may skip or repeat words. 8–50, default 50.</string>
     <string name="pocket_min_tokens_label">Shortest stretch (tokens)</string>
@@ -418,8 +424,8 @@
     <string name="settings_browse_voices_title">Browse all voice packs</string>
     <string name="settings_browse_voices_sub">English: %1$s · Persian: %2$s</string>
     <string name="settings_browse_voices_main_only">English / default: %1$s</string>
-    <string name="settings_pocket_tuning_title">Pocket Farsi tuning parameters</string>
-    <string name="settings_pocket_tuning_sub">Sentence endings, voice variation and chunk length</string>
+    <string name="settings_pocket_tuning_title">Persian voice tuning</string>
+    <string name="settings_pocket_tuning_sub">Pocket and Tiny Ava sound, Pocket sentence endings and pacing</string>
     <string name="settings_text_norm_section">Text normalization</string>
     <string name="settings_extractor_section">Website extraction engine</string>
     <string name="settings_manage_sites_title">Manage website sources</string>

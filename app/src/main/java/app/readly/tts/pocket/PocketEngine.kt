@@ -54,12 +54,18 @@ data class PocketTuning(
     val pitchFloorHz: Int = 100,
     val pitchCeilingHz: Int = 400,
     val voicingThreshold: Float = 0.63f,
+    val presenceDb: Float = 2.5f,
+    val noiseFloorDb: Float = -34f,
+    val noiseDb: Float = 8f,
 ) {
     /**
      * @throws IllegalArgumentException naming the `pocket.*` key of the
      *   first out-of-range field, with the same ranges as the reference.
      */
     fun validate() {
+        require(noiseDb in 0f..15f) { "pocket.noise_db out of range (0..15)" }
+        require(noiseFloorDb in -65f..-30f) { "pocket.noise_floor_db out of range (-65..-30)" }
+        require(presenceDb in 0f..5f) { "pocket.presence_db out of range (0..5)" }
         require(maxTokens in 8..50) { "pocket.max_tokens must be between 8 and 50" }
         require(minTokens in 1..maxTokens) { "pocket.min_tokens must be between 1 and $maxTokens" }
         require(temperature.isFinite() && temperature in 0.0f..1.5f) {
@@ -259,6 +265,7 @@ class PocketEngine(
             clampedSpeed,
             isStopped,
             onChunk,
+            tuning = tuning,
         ) { SystemClock.elapsedRealtime() }
         val audio = finished.audio
         val masterMs = finished.masterMs

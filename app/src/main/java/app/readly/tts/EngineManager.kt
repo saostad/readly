@@ -177,7 +177,7 @@ class EngineManager(appContext: Context) {
         // Read the Pocket tuning fresh: when it differs from the one a
         // loaded Pocket engine was built with, that engine is rebuilt, so a
         // settings change applies to the next reading with no restart.
-        // Other voices ignore the tuning and are never rebuilt for it.
+        // Tiny Ava also shares the three sound settings.
         val tuning = ReaderService.pocketTuning(app)
         engines[packId]?.let { slot ->
             val family = VoiceCatalog.byId(packId)?.family

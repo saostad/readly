@@ -10,6 +10,7 @@ import app.readly.text.LatinFa
 import app.readly.tts.pocket.DornaG2p
 import app.readly.tts.pocket.G2p
 import app.readly.tts.pocket.PocketAudio
+import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTextV2
 import java.io.Closeable
 import java.io.File
@@ -30,6 +31,7 @@ import kotlin.math.abs
 class TinyAvaEngine(
     modelFile: File,
     g2pProvider: (() -> G2p)? = null,
+    private val tuning: PocketTuning = PocketTuning(),
 ) : Closeable {
 
     private val env: OrtEnvironment
@@ -135,6 +137,7 @@ class TinyAvaEngine(
             resampleSpeed,
             isStopped,
             onChunk,
+            tuning = tuning,
         ) { SystemClock.elapsedRealtime() }
 
         val audio = finished.audio

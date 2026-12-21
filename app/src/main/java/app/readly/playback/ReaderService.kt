@@ -219,6 +219,9 @@ class ReaderService : MediaBrowserService() {
         const val KEY_NORMALIZE_TEXT = "normalizeText"
 
         /** Pocket (Persian voice) tuning, one key per [app.readly.tts.pocket.PocketTuning] field. */
+        const val KEY_POCKET_NOISE_DB = "pocketNoiseDb"
+        const val KEY_POCKET_NOISE_FLOOR_DB = "pocketNoiseFloorDb"
+        const val KEY_POCKET_PRESENCE_DB = "pocketPresenceDb"
         const val KEY_POCKET_MAX_TOKENS = "pocketMaxTokens"
         const val KEY_POCKET_MIN_TOKENS = "pocketMinTokens"
         const val KEY_POCKET_G2P_WINDOW_CHARS = "pocketG2pWindowChars"
