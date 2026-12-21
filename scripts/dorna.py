@@ -39,9 +39,12 @@ def prepare(destination, archive=None):
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         if archive is None:
-            name = "dorna-android-arm64.zip"
+            if not re.fullmatch("[0-9a-f]{64}", pin["sha256"]):
+                raise ValueError("Invalid speech release digest")
+            # Versioned desktop installers are pruned after each Smart Voices update.
+            name = f"dorna-android-arm64-{pin['sha256']}.zip"
             archive = Path(temp) / name
-            url = "https://github.com/saostad/smart-voices/releases/download/" + pin["tag"] + "/" + name
+            url = "https://github.com/saostad/smart-voices/releases/download/dorna-android/" + name
             subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location",
                             "--proto", "=https", "--output", str(archive), url], check=True)
         files = checked(pin, archive)
