@@ -100,7 +100,7 @@ class G2pTest {
         }
     }
 
-    /** Output of Smart Voices persian_phones (f4d325a), before the voice renders audio. */
+    /** Output of Smart Voices persian_phones (3a23dd4), before the voice renders audio. */
     @Test
     fun dornaReadingsMatchSmartVoicesThroughThePocketPlanner() {
         val cases = checkNotNull(javaClass.getResourceAsStream("/pocket/dorna.tsv"))
