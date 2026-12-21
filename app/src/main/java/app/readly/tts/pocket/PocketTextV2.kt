@@ -613,7 +613,7 @@ object PocketTextV2 {
             val counts = mutableListOf<Int>()
             var aligned = true
             var sawPhonemes = false
-            for (window in g2pWindows(sentence, tuning.g2pWindowChars)) {
+            for (window in DornaG2p.prepare(g2pWindows(sentence, tuning.g2pWindowChars))) {
                 val reading = DornaG2p.pronounce(window, phonemise, overrides)
                 if (reading.phones.isNotEmpty()) sawPhonemes = true
                 phWords += reading.phones

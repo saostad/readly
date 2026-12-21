@@ -81,6 +81,9 @@ object NormalizeFa {
         1_000_000L to "میلیون",
         1_000L to "هزار",
     )
+    internal fun numberPrefix(word: String): Boolean =
+        word.isNotEmpty() && (word in tens || word in hundreds || scales.any { it.second == word })
+
     private val fractionUnits = mapOf(1 to "دهم", 2 to "صدم", 3 to "هزارم")
     private const val JOIN = " و "
     private const val MAX_NUMBER_DIGITS = 12

@@ -185,7 +185,9 @@ class TinyAvaEngine(
         val withMark = TinyAvaPhonemes.ensureTerminalMark(text)
         val items = ArrayList<TinyAvaPhonemes.TokenItem>()
         val stressState = TinyAvaPhonemes.StressState()
-        for (window in PocketTextV2.g2pWindows(withMark, TinyAvaPhonemes.G2P_WINDOW_CHARS)) {
+        val windows = PocketTextV2.g2pWindows(withMark, TinyAvaPhonemes.G2P_WINDOW_CHARS)
+        for (input in DornaG2p.prepare(windows)) {
+            val window = input.text
             if (isStopped()) break
             val cleaned = PocketTextV2.cleanSentenceForG2p(window)
             if (cleaned.isBlank()) {
@@ -200,7 +202,7 @@ class TinyAvaEngine(
                 }
                 continue
             }
-            val reading = DornaG2p.pronounce(window, g2p::phonemise) { LatinFa.phonemeOverrides()[it] }
+            val reading = DornaG2p.pronounce(input, g2p::phonemise) { LatinFa.phonemeOverrides()[it] }
             if (reading.counts != null) {
                 items.addAll(
                     TinyAvaPhonemes.attachWindowItems(

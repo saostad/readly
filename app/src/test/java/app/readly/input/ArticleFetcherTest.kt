@@ -412,4 +412,47 @@ class ArticleFetcherTest {
             fetchFailsWith(fetcher, postNormalized),
         )
     }
+
+    @Test
+    fun iranIntlResolvesStreamedArticleInReadingOrderAndExcludesRelatedStories() {
+        val url = "https://www.iranintl.com/fa/202612123456?source=test"
+        val html = """
+            <meta property="og:title" content="خبر اصلی">
+            <article itemtype="https://schema.org/NewsArticle"><h1>خبر اصلی</h1>
+            <main><div data-article-id="202612123456"><p>شروع خبر</p>
+            <template id="B:a"></template></div></main></article>
+            <section><article><p>${"Unrelated story. ".repeat(80)}</p></article></section>
+            <div hidden id="S:f"><p>پایان خبر</p></div><script>${'$'}RS("S:f","P:2")</script>
+            <div hidden id="S:b"><h4>چرا؟</h4><p>متن <a href="#">گزارش</a></p>
+            <article><h3>خبر دیگر</h3></article><template id="P:2"></template></div>
+            <script>${'$'}RC("B:a","S:b")</script>
+        """.trimIndent()
+        val doc = fetcherFor(mapOf(htmlPage(url, html.toByteArray()))).fetch(url)
+        val text = TextSanitizer.sanitize(doc.text, doc.format)
+        assertEquals("خبر اصلی", doc.title)
+        assertEquals("شروع خبر چرا؟ متن گزارش پایان خبر", text.replace(Regex("\\s+"), " "))
+        assertNull(doc.notice)
+    }
+
+    @Test
+    fun iranIntlMatchesRenderedBodyByIdAndRejectsIncompleteStreams() {
+        val url = "https://iranintl.com/202612123456"
+        val article = """
+            <article itemtype="https://schema.org/NewsArticle"><h1>عنوان</h1>
+            <div data-article-id="202612123456"><p>متن درست</p></div></article>
+            <article><p>${"More news. ".repeat(80)}</p></article>
+        """.trimIndent()
+        val rendered = fetcherFor(emptyMap()).extractRenderedHtml(article, url)
+        assertEquals("متن درست", TextSanitizer.sanitize(rendered.text, rendered.format))
+        for (invalid in listOf(
+            article.replace("202612123456", "202612123457"),
+            article.replace("</div>", "<template id='B:1'></template></div>"),
+            article.replace("</div>", "<template id='B:1'></template></div>") +
+                """<div hidden id="S:1"><template id="B:1"></template></div><script>${'$'}RC("B:1","S:1")</script>""",
+            """<meta property="og:title" content="Other title">""" + article,
+        )) {
+            val error = fetchFailsWith(fetcherFor(mapOf(htmlPage(url, invalid.toByteArray()))), url)
+            assertTrue(error, error.contains("Read page"))
+        }
+    }
 }

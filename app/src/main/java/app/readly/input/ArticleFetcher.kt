@@ -393,7 +393,7 @@ class ArticleFetcher(
         // shared guard, and unknown hosts keep the ordinary fallback.
         if (nytHost) {
             NytArticle.requireReadable(doc, finalUrl)
-        } else if (siteMatch != null) {
+        } else if (siteMatch != null || IranIntlArticle.articleId(finalUrl, host) != null) {
             SiteArticleGuard.blockReason(doc, finalUrl, host)?.let { throw FetchException(it) }
         }
         if (siteMatch != null && siteMatch.rule.html.cleanup.isNotEmpty()) {
@@ -424,6 +424,9 @@ class ArticleFetcher(
         host: String,
         failurePrefix: String,
     ): Document {
+        IranIntlArticle.articleId(finalUrl, host)?.let { id ->
+            return IranIntlArticle.extract(doc, id)
+        }
         val article = try {
             // Readability4J mutates the Document it is given, so it gets a
             // clone; the fallback path below reads the cleaned original.

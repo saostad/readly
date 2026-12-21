@@ -139,4 +139,63 @@ class G2pTest {
         assertEquals(listOf("salAm", "donyA", "?ebi", "xAnd"), reading.phones)
         assertEquals(listOf(1, 1, 1, 1), reading.counts)
     }
+
+    @Test
+    fun aJoinedNumberKeepsTheCompleteReadingWithoutRetryingInIsolation() {
+        val text = "بیست و شش آذر با مصر برای همکاری"
+        val calls = mutableListOf<String>()
+        val reading = DornaG2p.pronounce(text, {
+            calls.add(it)
+            if (it == text) "bisto \$e\$e1 @az/r ba mesr b/raye h/mkari" else "ba moserr"
+        }, { null })
+        assertEquals(listOf(text), calls)
+        assertEquals(listOf("bist", "?o", "SeSe1", "?Azar", "bA", "mesr", "barAye", "hamkAri"), reading.phones)
+        assertEquals(List(8) { 1 }, reading.counts)
+    }
+
+    @Test
+    fun newsContextDoesNotForceTheSameReadingEverywhere() {
+        val examples = listOf(
+            Triple("پایان جنگ فرسایشی", 1, "jange1"),
+            Triple("جنگ شادی برای کودکان", 0, "jong"),
+            Triple("بر نظر خود مصر است", 3, "moserr"),
+            Triple("کار را از سر خواهد گرفت", 3, "sar"),
+            Triple("دیدار با مصر برای صلح", 2, "mesr"),
+            Triple("خبر آیزنکوت رسید", 1, "?Ayzenkut"),
+            Triple("در گرو تصمیم", 1, "gerove1"),
+            Triple("برنده بازی را برد", 3, "x"),
+        )
+        for ((text, i, expected) in examples) {
+            val reading = DornaG2p.pronounce(text, { s -> s.split(' ').joinToString(" ") { "x" } }, { null })
+            assertEquals(text, expected, reading.phones[i])
+        }
+    }
+
+    @Test
+    fun aFullNameMayCrossAnArtificialCutButNotAComma() {
+        fun read(first: String) = DornaG2p.prepare(listOf(first, "کوپر")).flatMap {
+            DornaG2p.pronounce(it, { s -> if (s.startsWith("برد")) "borde1" else "koper" }, { null }).phones
+        }
+        assertEquals(listOf("brad", "kuper"), read("برد"))
+        assertEquals(listOf("borde1", "koper"), read("برد،"))
+    }
+
+    @Test
+    fun newsReadingsSurviveRealNeuralPronunciationAndWindowCuts() {
+        val text = "آیزنکوت و ترامپ با برد کوپر دیدار کردند. " +
+            "پس از جنگ فرسایشی دولت کار را از سر خواهد گرفت. " +
+            "توافق با مصر برای آموزش در گرو همکاری است."
+        G2p.fromFiles(encoderFile, decoderFile).use { g2p ->
+            for (size in listOf(40, 120, 240)) {
+                val plan = PocketTextV2.planV2Chunks(
+                    PocketTextV2.normalizeForModel(text), PocketTuning(g2pWindowChars = size),
+                    g2p::phonemise, { it.split(' ').size },
+                )
+                val got = plan.chunks.joinToString(" ") { it.text }.split(' ')
+                for (word in listOf("?Ayzenkut", "terAmp", "brad", "kuper", "jange", "sar", "mesr", "gerove")) {
+                    assertEquals("window $size, expected $word in $got", 1, got.count { it == word })
+                }
+            }
+        }
+    }
 }

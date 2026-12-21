@@ -99,7 +99,7 @@ object TextSanitizer {
     private val runOfSame = Regex("""(.)\1\1+""")
     private val symbolToken = Regex("""^[#*_`|~^=+<>]+$""")
     private val keptSingleSymbol = setOf('*', '=', '+', '<', '>')
-    private const val PUNCT_END = ".!?:;"
+    private const val PUNCT_END = ".!?:;؟؛…"
 
     private fun cleanup(para: Para): String? {
         var text = removeUrls(para.text)

@@ -45,6 +45,10 @@ internal object DornaG2p {
             if (j == i - 1) features.add("<" + words[j])
             if (j == i + 1) features.add(">" + words[j])
         }
+        // Pair features must agree with Smart Voices' Persian trainer.
+        if (i >= 2) features.add("[${words[i - 2]} ${words[i - 1]}")
+        if (i + 2 < words.size) features.add("]${words[i + 1]} ${words[i + 2]}")
+        if (i > 0 && i < words.lastIndex) features.add("=${words[i - 1]} ${words[i + 1]}")
         if (i == 0) features.add("^")
         if (i == words.lastIndex) features.add("$")
         for (key in features) {
@@ -104,6 +108,25 @@ internal object DornaG2p {
 
     internal data class Reading(val phones: List<String>, val counts: List<Int>?)
 
+    // A fused conjunction (بیست و → bisto) need not cost the surrounding
+    // words their original reading. Only accept a complete one-to-one repair.
+    private fun separateNumbers(fa: List<String>, ph: List<String>): List<String> {
+        if (ph.size >= fa.size) return ph
+        val repaired = ArrayList<String>(fa.size)
+        for (word in ph) {
+            val i = repaired.size
+            if (fa.getOrNull(i + 1) == "و" && NormalizeFa.numberPrefix(fa[i]) &&
+                word.endsWith('o') && word != "o" && word != "?o"
+            ) {
+                repaired.add(word.dropLast(1).trimEnd('?'))
+                repaired.add("?o")
+            } else {
+                repaired.add(word)
+            }
+        }
+        return if (repaired.size == fa.size) repaired else ph
+    }
+
     /** If the base model merges spaces, recover boundaries before attaching a
      * correction to a word. Otherwise one missing word could move every later name. */
     private fun aligned(
@@ -112,7 +135,8 @@ internal object DornaG2p {
     ): Reading {
         val fa = PocketTextV2.faWords(plain)
         val raw = phonemise(PocketTextV2.cleanSentenceForG2p(plain))
-        val ph = PocketTextV2.dedupeRepeats(fa, PocketTextV2.splitWords(PocketTextV2.translatePhonemes(raw)))
+        val translated = PocketTextV2.splitWords(PocketTextV2.translatePhonemes(raw))
+        val ph = separateNumbers(fa, PocketTextV2.dedupeRepeats(fa, translated))
         val counts = PocketTextV2.alignWords(fa, ph)
         if (counts != null) {
             val result = PocketTextV2.applyOverrides(fa, ph, counts, override)
@@ -129,21 +153,50 @@ internal object DornaG2p {
         return Reading(left.phones + right.phones, checkNotNull(left.counts) + checkNotNull(right.counts))
     }
 
-    fun pronounce(window: String, phonemise: (String) -> String, override: (String) -> String?): Reading {
-        val written = PocketTextV2.faWords(window).map { word ->
+    internal data class Window(
+        val text: String,
+        val written: List<String>,
+        val fixed: List<String?>,
+        val predicted: List<String?>,
+    )
+
+    /** Apply phrase and context rules before the neural model's window cuts.
+     * A real punctuation boundary still separates adjacent names. */
+    fun prepare(windows: List<String>): List<Window> {
+        val parts = windows.map(PocketTextV2::faWords)
+        val tokens = parts.flatten()
+        val written = tokens.map { word ->
             word.trim { it !in NormalizeFa.PERSIAN_LETTERS && it !in NormalizeFa.MARKS }
         }
         val words = written.map { word -> word.filterNot { it in NormalizeFa.MARKS } }
-        val fixed = arrayOfNulls<String>(words.size)
+        val fixed = MutableList<String?>(words.size) { null }
         var i = 0
         while (i < words.size) {
             val match = phrases[words[i]]?.firstOrNull { (key, _) ->
-                key.indices.all { words.getOrNull(i + it) == key[it] }
+                key.indices.all { j ->
+                    words.getOrNull(i + j) == key[j] &&
+                        (j == 0 || tokens[i + j - 1].last() !in "،؛:,.!؟?")
+                }
             }
             if (match == null) i++ else for (reading in match.second) fixed[i++] = reading
         }
         val predicted = words.indices.map { if (fixed[it] == null) predict(words, it) else null }
-        val needsAlignment = written != words || fixed.any { it != null } || predicted.any { it != null }
+        var start = 0
+        return windows.mapIndexed { index, window ->
+            val end = start + parts[index].size
+            Window(
+                window, written.subList(start, end), fixed.subList(start, end), predicted.subList(start, end),
+            ).also { start = end }
+        }
+    }
+
+    fun pronounce(window: String, phonemise: (String) -> String, override: (String) -> String?): Reading =
+        pronounce(prepare(listOf(window)).single(), phonemise, override)
+
+    fun pronounce(input: Window, phonemise: (String) -> String, override: (String) -> String?): Reading {
+        val (window, written, fixed, predicted) = input
+        val needsAlignment = written.any { w -> w.any { it in NormalizeFa.MARKS } } ||
+            fixed.any { it != null } || predicted.any { it != null }
         val base = aligned(window.filterNot { it in NormalizeFa.MARKS }, phonemise, override, needsAlignment)
         if (!needsAlignment || base.counts == null) return base
         val phones = mutableListOf<String>()
@@ -153,7 +206,7 @@ internal object DornaG2p {
             val group = base.phones.subList(at, at + count)
             at += count
             val hint = fixed[j] ?: predicted[j]?.let { if (group.last().endsWith('1')) bind(it) else it }
-            if (written[j] != words[j]) phones += vowels(written[j], hint ?: group.joinToString(""))
+            if (written[j].any { it in NormalizeFa.MARKS }) phones += vowels(written[j], hint ?: group.joinToString(""))
             else if (hint != null) phones += hint
             else {
                 phones.addAll(group)
