@@ -2,7 +2,6 @@ package app.readly.tts.pocket
 
 import com.sun.jna.Callback
 import com.sun.jna.Library
-import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 import java.io.Closeable
@@ -53,26 +52,25 @@ internal class DornaEngine(
     private val ahead = if (pocket) Executors.newSingleThreadExecutor() else null
     val sampleRate: Int
 
+    private val voiceName = if (pocket) "Pocket Farsi" else "Tiny Ava"
+
     init {
-        tuning.validate()
-        if (api.dorna_abi() != 1 || api.dorna_revision() != expected) {
-            throw IOException("Persian voice components do not match. Update Readly.")
+        try {
+            tuning.validate()
+        } catch (e: IllegalArgumentException) {
+            // validate() reports only the setting key and the accepted range.
+            throw PersianVoiceError(e.message ?: "Invalid Pocket setting", "Check Pocket settings.", e)
+        }
+        val abi = api.dorna_abi()
+        if (abi != 1) throw PersianVoiceError("Persian engine ABI $abi, expected 1", "Update Readly.")
+        if (api.dorna_revision() != expected) {
+            throw PersianVoiceError("Persian engine and speech data versions differ", "Update Readly.")
         }
         val out = PointerByReference()
         sampleRate = api.dorna_open(model.absolutePath, if (pocket) 1 else 2, tuning.coreJson(), out)
-        if (sampleRate <= 0 || out.value == null) throw failure(sampleRate)
-        voice = out.value
+        if (sampleRate <= 0) throw dornaFailure(sampleRate, voiceName, "startup")
+        voice = out.value ?: throw PersianVoiceError("$voiceName opened without a voice handle", "Restart Readly.")
     }
-
-    private fun failure(code: Int) = IOException(when (code) {
-        -1 -> "Invalid Persian voice settings. Check Pocket settings."
-        -2, -4 -> "The Persian voice could not be loaded. Check its download."
-        -3 -> "ONNX runtime unavailable. Update Readly."
-        -5, -6 -> "Persian pronunciation failed. Check the sentence and its spacing."
-        -7 -> "The Persian voice returned no audio. Check the text."
-        -8 -> "Incompatible Persian speech data. Check for updates in Pocket settings."
-        else -> "The Persian voice stopped unexpectedly. Reopen Readly."
-    })
 
     private fun run(
         handle: Pointer, text: String, speed: Float, prepare: Boolean,
@@ -94,7 +92,7 @@ internal class DornaEngine(
         }
         val status = api.dorna_speak(handle, text.replace("\u0000", ""), profile(), speed, if (prepare) 1 else 0, callback)
         callbackFailure?.let { throw it }
-        if (status != 0 && status != 1) throw failure(status)
+        if (status != 0 && status != 1) throw dornaFailure(status, voiceName, if (prepare) "preparation" else "synthesis")
     }
 
     fun synthesize(text: String, speed: Float, stopped: () -> Boolean, onChunk: ((FloatArray) -> Unit)?): FloatArray =
@@ -143,7 +141,7 @@ internal class DornaEngine(
             val handle = voice ?: return
             voice = null
             val status = api.dorna_close(handle)
-            if (status != 0) throw failure(status)
+            if (status != 0) throw dornaFailure(status, voiceName, "shutdown")
         }
     }
 
@@ -151,12 +149,9 @@ internal class DornaEngine(
         val revision: String by lazy {
             DornaEngine::class.java.getResourceAsStream("/app/readly/persian/core.txt")
                 ?.bufferedReader()?.use { it.readText().trim() }
-                ?: throw IOException("Missing Persian speech revision. Update Readly.")
+                ?: throw PersianVoiceError("Persian speech revision is missing", "Update Readly.")
         }
 
-        private val native by lazy {
-            System.loadLibrary("onnxruntime")
-            Native.load("dorna", DornaLibrary::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"))
-        }
+        private val native by lazy { androidDornaLibrary() }
     }
 }

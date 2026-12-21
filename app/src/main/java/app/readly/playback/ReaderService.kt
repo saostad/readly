@@ -61,6 +61,7 @@ import app.readly.text.SpokenNotice
 import app.readly.text.SpokenText
 import app.readly.text.TextSanitizer
 import app.readly.tts.EngineManager
+import app.readly.tts.pocket.PersianVoiceError
 import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTuningPrefs
 import java.io.File
@@ -3223,7 +3224,9 @@ class ReaderService : MediaBrowserService() {
     private fun postError(e: Throwable, retryUrl: String? = null) {
         // Readable failures (fetch errors are IOExceptions with a written message) are
         // shown as written; anything else names its type so it can be reported.
-        val message = if (e is IOException && !e.message.isNullOrBlank()) {
+        val message = if (e is PersianVoiceError) {
+            e.message ?: e.summary
+        } else if (e is IOException && !e.message.isNullOrBlank()) {
             "Couldn't read aloud: ${e.message}"
         } else {
             "Couldn't read aloud: ${e.javaClass.name}: ${e.message}"
@@ -3243,7 +3246,8 @@ class ReaderService : MediaBrowserService() {
                 retryUrl = retryUrl,
             )
         }
-        mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+        val toast = (e as? PersianVoiceError)?.summary ?: message
+        mainHandler.post { Toast.makeText(this, toast, Toast.LENGTH_LONG).show() }
         updateNotification()
         goIdle()
     }
@@ -3464,9 +3468,13 @@ class ReaderService : MediaBrowserService() {
                 serviceAction(ACTION_STOP, 4),
             )
             .setStyle(
-                Notification.MediaStyle()
-                    .setMediaSession(mediaSession.sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2),
+                if (snap.status == ReaderStatus.ERROR) {
+                    Notification.BigTextStyle().bigText(statusLine)
+                } else {
+                    Notification.MediaStyle()
+                        .setMediaSession(mediaSession.sessionToken)
+                        .setShowActionsInCompactView(0, 1, 2)
+                },
             )
             .build()
     }

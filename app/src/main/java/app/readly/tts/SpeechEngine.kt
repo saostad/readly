@@ -6,6 +6,7 @@ import app.readly.model.VoiceFamily
 import app.readly.model.VoiceModelStore
 import app.readly.tts.phonon.PhononEngine
 import app.readly.tts.pocket.DornaEngine
+import app.readly.tts.pocket.PersianVoiceError
 import app.readly.tts.pocket.PocketTuning
 import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
@@ -27,8 +28,9 @@ import java.util.Locale
  * Not thread-safe: every call (including [close]) must come from one owner thread.
  * The playback service owns it on `readly-tts`.
  *
- * @throws IllegalStateException if the voice pack [is not installed][VoiceModelStore.isInstalled].
- * @throws IOException if the native voice fails to load, naming the dir and the real error.
+ * @throws PersianVoiceError if a Persian voice or its runtime cannot be opened.
+ * @throws IllegalStateException if another voice pack [is not installed][VoiceModelStore.isInstalled].
+ * @throws IOException if the native voice fails to load.
  */
 class SpeechEngine(
     store: VoiceModelStore,
@@ -44,17 +46,27 @@ class SpeechEngine(
     private val phonon: PhononEngine?
 
     init {
-        if (!store.isInstalled()) throw IllegalStateException("Voice model is not installed")
+        if (!store.isInstalled()) {
+            if (pack.family == VoiceFamily.POCKET || pack.family == VoiceFamily.TINY_AVA) {
+                throw PersianVoiceError("${pack.displayName} installation is incomplete", "Download the voice in Readly.")
+            }
+            throw IllegalStateException("Voice model is not installed")
+        }
         val startMs = SystemClock.elapsedRealtime()
         when (pack.family) {
             VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> {
                 persian = try {
                     DornaEngine(File(store.modelDir, pack.modelFile), pack.family == VoiceFamily.POCKET,
                         pocketTuning, onPrefetchError)
-                } catch (e: Exception) {
-                    throw IOException("Could not load the Persian engine. Check the voice download and update Readly.", e)
+                } catch (e: PersianVoiceError) {
+                    throw e
+                } catch (e: IOException) {
+                    throw PersianVoiceError("Cannot read the Persian speech revision", "Update Readly.", e)
                 } catch (e: LinkageError) {
-                    throw IOException("Could not load the Persian engine. Update Readly.", e)
+                    throw PersianVoiceError("Persian engine interface is incompatible", "Update Readly.", e)
+                } catch (e: Exception) {
+                    val reason = e.javaClass.simpleName
+                    throw PersianVoiceError("${pack.displayName} startup failed ($reason)", "Restart Readly.", e)
                 }
                 tts = null
                 phonon = null
