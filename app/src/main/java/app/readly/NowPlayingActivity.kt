@@ -12,6 +12,7 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
+import app.readly.model.ReadingVoices
 import app.readly.model.VoiceCatalog
 import app.readly.playback.CarErrorFormatter
 import app.readly.playback.ReaderService
@@ -376,10 +377,6 @@ class NowPlayingActivity : Activity() {
         )
         val pack = VoiceCatalog.byId(snap.packId) ?: ReaderService.activePack(this)
         val sid = ReaderService.speakerIdFor(this, pack.id).coerceIn(pack.speakers.indices)
-        speakerChip.text = if (pack.speakers.size == 1) {
-            pack.voiceName?.substringBefore(" (") ?: ReaderService.speakerShortName(pack, sid)
-        } else {
-            ReaderService.speakerShortName(pack, sid)
-        }
+        speakerChip.text = ReadingVoices.speakerName(pack, sid)
     }
 }

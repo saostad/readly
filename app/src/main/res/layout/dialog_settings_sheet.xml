@@ -31,28 +31,20 @@
                 android:id="@+id/sheetChangePack"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/change_pack_short" />
+                android:text="@string/choose_reading_voice" />
         </LinearLayout>
         <TextView
-            android:id="@+id/sheetPersianLine"
+            android:id="@+id/sheetLanguage"
             style="@style/Small"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="@color/accent"
-            android:visibility="gone" />
+            android:textColor="@color/accent" />
         <app.readly.ui.FlowLayout
             android:id="@+id/sheetSpeakers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp" />
-        <TextView
-            android:id="@+id/sheetSpeakerHint"
-            style="@style/Small"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/tap_voice_hint" />
         <TextView
             android:id="@+id/sheetSingleVoice"
             style="@style/Small"

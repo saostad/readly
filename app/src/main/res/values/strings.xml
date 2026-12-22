@@ -35,7 +35,6 @@
     <string name="speed_slow_format">This phone makes speech slower than it plays (%1$s×), so you may hear short gaps between sentences.</string>
     <string name="voice_section">Voice</string>
     <string name="voice_pack_format">Voice pack: %1$s</string>
-    <string name="persian_pack_format">Persian: %1$s</string>
     <string name="voice_help">Who reads to you. Changes apply from the next sentence.</string>
     <string name="speed_section">Speed</string>
     <string name="speed_label_format">Speed: %1$s×</string>
@@ -56,7 +55,7 @@
     <string name="status_not_downloaded">Not downloaded</string>
     <string name="play_sample_button">Play sample</string>
     <string name="voice_label">Voice:</string>
-    <string name="sample_button">▶ Sample</string>
+    <string name="sample_button">▶ Recording</string>
     <string name="stop_sample_button">■ Stop</string>
     <string name="sample_loading">Loading…</string>
     <string name="language_label">Language:</string>
@@ -90,7 +89,7 @@
     <string name="change_pack_help">Pick a different voice, or download a smaller or more natural one.</string>
     <string name="single_voice_note">This voice pack has one voice.</string>
     <string name="smart_voice_label">Smart voice</string>
-    <string name="smart_voice_help">The voice you choose reads every language it supports. For other languages, Readly picks the best downloaded voice.</string>
+    <string name="smart_voice_help">Use a matching downloaded voice for languages without a personal choice.</string>
     <string name="auto_download_label">Download voices automatically on Wi-Fi</string>
     <string name="auto_download_help">Up to 70 MB per language. Never on mobile data.</string>
     <string name="smart_line_format">Smart voice: %1$s → %2$s</string>
@@ -100,9 +99,6 @@
     <string name="preview_help">Hear the selected voice say a sentence.</string>
     <string name="previewing_format">Previewing %1$s…</string>
     <string name="preview_busy">Pause reading to hear a preview.</string>
-    <string name="preview_error_format">Couldn\'t play the preview: %1$s: %2$s</string>
-    <string name="preview_text_en">Hi, I\'m %1$s. This is how I sound when I read to you.</string>
-    <string name="preview_text_fa">سلام، من %1$s هستم. این صدای من است.</string>
     <string name="tts_sample_en">This is Readly, an on-device voice.</string>
     <string name="tts_sample_fa">این ریدلی است، یک صدای روی دستگاه.</string>
     <string name="system_voice_title">System voice</string>
@@ -110,12 +106,9 @@
     <string name="system_voice_automatic">Automatic</string>
     <string name="system_voice_automatic_help">Uses the fastest downloaded voice for each language.</string>
     <string name="system_voice_settings_button">Open phone text-to-speech settings</string>
-    <string name="tts_settings_path">Settings → System → Languages → Text-to-speech output</string>
     <string name="phone_voice_title">Phone voice</string>
     <string name="phone_voice_make_button">Make Readly your phone\'s voice</string>
-    <string name="phone_voice_change_button">Change</string>
     <string name="phone_voice_help_other">Make Readly your phone\'s voice so TalkBack, Maps and other apps read with your Readly voices.</string>
-    <string name="phone_voice_help_ours">Apps that read aloud use your System voice setting (Change voice pack → System voice).</string>
     <string name="phone_voice_toast">Tap Preferred engine, then choose Readly.</string>
     <string name="phone_voice_fallback_toast">Open System → Languages → Text-to-speech output → Preferred engine → Readly.</string>
 
@@ -129,11 +122,8 @@
     <string name="tip_section">Tip</string>
     <string name="tip_title">Make Readly your phone\'s voice</string>
     <string name="tip_sub">TalkBack, Maps and other apps will use it.</string>
-    <string name="setup_button">Set up</string>
     <string name="footer_hint">Share → Readly · or select text → Read aloud</string>
     <string name="sheet_title">Settings</string>
-    <string name="change_pack_short">Change pack</string>
-    <string name="tap_voice_hint">Tap a voice to hear it.</string>
     <string name="speaker_chip_format">▶ %1$s</string>
     <string name="speed_value_format">%1$s×</string>
     <string name="auto_download_short">Auto-download on Wi-Fi</string>
@@ -186,7 +176,6 @@
     <string name="dismiss_button">✕</string>
     <string name="dismiss_desc">Dismiss</string>
     <string name="settings_desc">Settings</string>
-    <string name="phone_voice_label">Phone voice</string>
 
     <string name="now_reading_title">Now reading</string>
     <string name="ask_download">Download voice</string>
@@ -417,15 +406,9 @@
     <string name="settings_auto_title">Android Auto &amp; Playback</string>
     <string name="settings_docs_title">Documents &amp; OCR</string>
     <string name="settings_storage_title">Storage &amp; Data</string>
-    <string name="settings_active_packs_section">Active voice packs</string>
     <string name="settings_language_switch_section">Language switching</string>
-    <string name="settings_system_tts_section">Android system TTS</string>
-    <string name="settings_advanced_section">Advanced engine tuning</string>
     <string name="settings_browse_voices_title">Browse all voice packs</string>
-    <string name="settings_browse_voices_sub">English: %1$s · Persian: %2$s</string>
-    <string name="settings_browse_voices_main_only">English / default: %1$s</string>
     <string name="settings_pocket_tuning_title">Persian voice tuning</string>
-    <string name="settings_pocket_tuning_sub">Pocket and Tiny Ava sound, Pocket sentence endings and pacing</string>
     <string name="settings_text_norm_section">Text normalization</string>
     <string name="settings_extractor_section">Website extraction engine</string>
     <string name="settings_manage_sites_title">Manage website sources</string>
@@ -477,4 +460,33 @@
     <string name="speech_checking">Checking…</string>
     <string name="speech_retained">Update unavailable. Using version %1$s. Try again.</string>
     <string name="speech_unavailable">Could not load speech data. Retry or reinstall Readly.</string>
+
+    <string name="android_speech">Android speech</string>
+    <string name="reading_voices_summary">Language switching and downloads</string>
+    <string name="default_voice">Default pack · %1$s</string>
+    <string name="voice_automatic">Auto · %1$s</string>
+    <string name="voice_default_mode">Follow default</string>
+    <string name="missing_voice">Choose a voice</string>
+    <string name="missing_assignment">%1$s needs a download</string>
+    <string name="persian_voice_row">Persian · فارسی</string>
+    <string name="english_voice_row">English</string>
+    <string name="choose_reading_voice">Change voice</string>
+    <string name="try_voice">Try voice</string>
+    <string name="use_for_language">Use for %1$s</string>
+    <string name="try_label">Test text</string>
+    <string name="try_fa">اینجا رادیو دُرناست. امیدوارم امروز بهتون خوش بگذره.</string>
+    <string name="try_en">Welcome to Readly. How does this voice sound to you?</string>
+    <string name="test_limit">Use up to %1$d characters for a voice test.</string>
+    <string name="voice_search">Find a voice or speaker</string>
+    <string name="no_voices_match">No matching voices</string>
+    <string name="use_automatic">Use auto</string>
+    <string name="voice_switch_default">Use default</string>
+    <string name="android_speech_summary">Voice for other apps</string>
+    <string name="test_input_empty">Enter some text to try this voice.</string>
+    <string name="voice_download_progress">%1$s · %2$s · Cancel</string>
+    <string name="test_voice_failed">Could not play %1$s. Check the voice download and audio output.</string>
+    <string name="trial_unavailable">Could not start the voice test. Reopen Readly and try again.</string>
+    <string name="voice_language_format">%1$s voice</string>
+    <string name="voice_tuning_short">Tuning</string>
+    <string name="voice_download_failed">Download failed. Check your connection and available storage, then retry.</string>
 </resources>

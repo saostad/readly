@@ -43,6 +43,7 @@ import app.readly.playback.ReaderState
 import app.readly.text.DateOrder
 import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTuningPrefs
+import app.readly.ui.VoicePicker
 import app.readly.ui.FlowLayout
 import app.readly.ui.ListSheet
 import app.readly.ui.SettingsSummaries
@@ -56,7 +57,7 @@ import java.time.ZoneId
 import java.util.Date
 
 /**
- * Full-screen Settings Hub and 6 focused sub-screens replacing the overcrowded
+ * Full-screen Settings Hub and focused sub-screens replacing the overcrowded
  * bottom-sheet accordion and moving buried playback/Android Auto settings out
  * of [FeedsActivity].
  */
@@ -64,6 +65,7 @@ class SettingsActivity : Activity() {
 
     enum class Section(val titleRes: Int) {
         VOICES(R.string.settings_voices_title),
+        PERSIAN_TUNING(R.string.settings_pocket_tuning_title),
         READING(R.string.settings_reading_title),
         WEBSITES(R.string.settings_websites_title),
         ANDROID_AUTO(R.string.settings_auto_title),
@@ -113,6 +115,7 @@ class SettingsActivity : Activity() {
         when (section) {
             null -> renderHub()
             Section.VOICES -> renderVoicesSection()
+            Section.PERSIAN_TUNING -> buildPocketFields(content)
             Section.READING -> renderReadingSection()
             Section.WEBSITES -> renderWebsitesSection()
             Section.ANDROID_AUTO -> renderAndroidAutoSection()
@@ -126,22 +129,19 @@ class SettingsActivity : Activity() {
     // ------------------------------------------------------------------
 
     private fun renderHub() {
-        val pack = ReaderService.activePack(this)
-        val faPack = ReaderService.packIdForLang(this, "fa")?.let { VoiceCatalog.byId(it) }
-        val smartOn = prefs.getBoolean(ReaderService.KEY_SMART_VOICE, true)
-
-        content.addView(buildQuickControlCard(pack, faPack))
-
         val app = application as ReadlyApp
-        val mainName = VoiceCatalog.shortName(pack)
-        val faName = faPack?.let { VoiceCatalog.shortName(it) }
+        content.addView(buildQuickControlCard())
         content.addView(
             SettingsWidgets.hubCategoryRow(
-                this,
-                R.drawable.ic_mic,
-                getString(R.string.settings_voices_title),
-                SettingsSummaries.voicesSummary(mainName, faName, smartOn),
+                this, R.drawable.ic_mic, getString(R.string.settings_voices_title),
+                getString(R.string.reading_voices_summary),
             ) { open(this, Section.VOICES) }.root,
+        )
+        content.addView(
+            SettingsWidgets.hubCategoryRow(
+                this, R.drawable.ic_settings, getString(R.string.android_speech),
+                getString(R.string.android_speech_summary),
+            ) { VoicesActivity.openSystem(this) }.root,
         )
 
         val normalize = prefs.getBoolean(ReaderService.KEY_NORMALIZE_TEXT, true)
@@ -217,7 +217,7 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun buildQuickControlCard(pack: VoicePack, faPack: VoicePack?): View {
+    private fun buildQuickControlCard(): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.card_background)
@@ -228,72 +228,7 @@ class SettingsActivity : Activity() {
             ).apply { bottomMargin = dp(this@SettingsActivity, 12) }
         }
 
-        // Active voices strip + Voices button
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val voiceLabels = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(
-                TextView(this@SettingsActivity, null, 0, R.style.CardTitle).apply {
-                    text = VoiceCatalog.shortName(pack)
-                },
-            )
-            if (faPack != null && faPack.id != pack.id) {
-                addView(
-                    TextView(this@SettingsActivity, null, 0, R.style.Small).apply {
-                        text = getString(R.string.persian_pack_format, VoiceCatalog.shortName(faPack))
-                        setTextColor(getColor(R.color.accent))
-                    },
-                )
-            }
-        }
-        topRow.addView(voiceLabels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        topRow.addView(
-            Button(this, null, 0, R.style.Btn_Text).apply {
-                setText(R.string.change_pack_short)
-                setOnClickListener {
-                    startActivity(Intent(this@SettingsActivity, VoicesActivity::class.java))
-                    overridePendingTransition(R.anim.screen_slide_in, R.anim.screen_slide_out)
-                }
-            },
-        )
-        card.addView(topRow)
-
-        // Inline speakers (when pack has multiple speakers)
-        if (pack.speakers.size > 1) {
-            val speakersFlow = FlowLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(this@SettingsActivity, 8) }
-            }
-            fun paintSpeakers() {
-                speakersFlow.removeAllViews()
-                val selected = ReaderService.speakerIdFor(this, pack.id).coerceIn(pack.speakers.indices)
-                for (idx in pack.speakers.indices) {
-                    val name = ReaderService.speakerShortName(pack, idx)
-                    speakersFlow.addView(
-                        Button(
-                            this,
-                            null,
-                            0,
-                            if (idx == selected) R.style.Chip_Selected else R.style.Chip,
-                        ).apply {
-                            text = getString(R.string.speaker_chip_format, name)
-                            setOnClickListener {
-                                ReaderService.setSpeakerId(this@SettingsActivity, pack.id, idx)
-                                paintSpeakers()
-                                previewSpeaker(pack, idx, name)
-                            }
-                        },
-                    )
-                }
-            }
-            paintSpeakers()
-            card.addView(speakersFlow)
-        }
+        VoicePicker.addLanguageRows(this, card)
 
         // Reading speed + SeekBar + presets
         val speedHead = LinearLayout(this).apply {
@@ -379,34 +314,14 @@ class SettingsActivity : Activity() {
         return card
     }
 
-    private fun previewSpeaker(pack: VoicePack, speakerId: Int, name: String) {
-        val store = VoiceModelStore(pack, File(noBackupFilesDir, "voices"), VoiceModelStore::httpUrlOpener)
-        if (!store.isInstalled()) return
-        ReaderService.preview(this, pack.id, speakerId, ReaderService.previewText(this, pack, name))
-    }
-
-    // ------------------------------------------------------------------
-    // 1. Voices & Languages
-    // ------------------------------------------------------------------
-
     private fun renderVoicesSection() {
-        val pack = ReaderService.activePack(this)
-        val faPack = ReaderService.packIdForLang(this, "fa")?.let { VoiceCatalog.byId(it) }
-        val packsSub = if (faPack != null && faPack.id != pack.id) {
-            getString(R.string.settings_browse_voices_sub, VoiceCatalog.shortName(pack), VoiceCatalog.shortName(faPack))
-        } else {
-            getString(R.string.settings_browse_voices_main_only, VoiceCatalog.shortName(pack))
-        }
-
-        content.addView(SettingsWidgets.sectionLabel(this, getString(R.string.settings_active_packs_section)))
-        val packsCard = SettingsWidgets.cardGroup(this)
-        packsCard.addView(
-            SettingsWidgets.navRow(this, R.drawable.ic_mic, getString(R.string.settings_browse_voices_title), packsSub) {
-                startActivity(Intent(this, VoicesActivity::class.java))
-                overridePendingTransition(R.anim.screen_slide_in, R.anim.screen_slide_out)
-            }.root,
-        )
-        content.addView(packsCard)
+        val languages = SettingsWidgets.cardGroup(this)
+        VoicePicker.addLanguageRows(this, languages)
+        SettingsWidgets.addDividedRow(languages, SettingsWidgets.navRow(
+            this, title = getString(R.string.settings_browse_voices_title),
+            subtitle = getString(R.string.default_voice, VoiceCatalog.shortName(ReaderService.activePack(this))),
+        ) { startActivity(Intent(this, VoicesActivity::class.java)) }.root)
+        content.addView(languages)
 
         content.addView(SettingsWidgets.sectionLabel(this, getString(R.string.settings_language_switch_section)))
         val langCard = SettingsWidgets.cardGroup(this)
@@ -417,7 +332,10 @@ class SettingsActivity : Activity() {
                 getString(R.string.smart_voice_label),
                 getString(R.string.smart_voice_help),
                 prefs.getBoolean(ReaderService.KEY_SMART_VOICE, true),
-            ) { checked -> prefs.edit().putBoolean(ReaderService.KEY_SMART_VOICE, checked).apply() },
+            ) { checked ->
+                prefs.edit().putBoolean(ReaderService.KEY_SMART_VOICE, checked).apply()
+                render()
+            },
         )
         SettingsWidgets.addDividedRow(
             langCard,
@@ -429,33 +347,6 @@ class SettingsActivity : Activity() {
             ) { checked -> prefs.edit().putBoolean(ReaderService.KEY_AUTO_DOWNLOAD, checked).apply() },
         )
         content.addView(langCard)
-
-        content.addView(SettingsWidgets.sectionLabel(this, getString(R.string.settings_system_tts_section)))
-        val phoneCard = SettingsWidgets.cardGroup(this)
-        val phoneStatus = PhoneVoiceSettings.status(this)
-        phoneCard.addView(
-            SettingsWidgets.actionRow(
-                this,
-                getString(R.string.phone_voice_label),
-                phoneStatus.text,
-                getString(if (phoneStatus.isOurs) R.string.phone_voice_change_button else R.string.setup_button),
-            ) {
-                PhoneVoiceSettings.open(
-                    this,
-                    if (phoneStatus.isOurs) null else getString(R.string.phone_voice_toast),
-                    getString(R.string.phone_voice_fallback_toast),
-                )
-            }.root,
-        )
-        content.addView(phoneCard)
-
-        content.addView(SettingsWidgets.sectionLabel(this, getString(R.string.settings_advanced_section)))
-        val pocketDisclosure = SettingsWidgets.disclosureCard(
-            this,
-            getString(R.string.settings_pocket_tuning_title),
-            getString(R.string.settings_pocket_tuning_sub),
-        ) { body -> buildPocketFields(body) }
-        content.addView(pocketDisclosure.root)
     }
 
     private fun buildPocketFields(box: LinearLayout) {

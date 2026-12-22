@@ -46,6 +46,7 @@ import app.readly.input.sites.SiteBrowserPolicy
 import app.readly.input.sites.SiteFetchPolicy
 import app.readly.input.sites.SiteUpdateCoordinator
 import app.readly.input.sites.SiteUsage
+import app.readly.model.ReadingVoices
 import app.readly.model.SmartVoice
 import app.readly.model.VoiceCatalog
 import app.readly.model.VoiceFamily
@@ -134,6 +135,9 @@ class ReaderService : MediaBrowserService() {
         const val EXTRA_TITLE_HINT = "titleHint"
         const val EXTRA_PREVIEW_PACK = "previewPack"
         const val EXTRA_PREVIEW_SPEAKER = "previewSpeaker"
+        private const val EXTRA_TRIAL = "voiceTrial"
+        private val liveTrial = AtomicInteger()
+        private const val EXTRA_PREVIEW_LANGUAGE = "previewLanguage"
         const val EXTRA_PREVIEW_TEXT = "previewText"
 
         /**
@@ -341,11 +345,11 @@ class ReaderService : MediaBrowserService() {
         /** Per-pack speaker key. */
         fun speakerKey(packId: String): String = "speakerId.$packId"
 
-        /** Per-language voice key (`activePackId.fa`, `activePackId.ar`). */
+        /** Per-language voice key, independent of the default pack and Android TTS. */
         fun langPackKey(lang: String): String = "$KEY_ACTIVE_PACK.$lang"
 
         /**
-         * Pack id assigned to [lang] (`"fa"`/`"ar"`), or null when unset or
+         * Pack id assigned to [lang], or null when unset or
          * unknown. Old Piper ids migrate to the generated catalog ids.
          */
         fun packIdForLang(context: Context, lang: String): String? {
@@ -355,10 +359,30 @@ class ReaderService : MediaBrowserService() {
             return if (VoiceCatalog.byId(canonical) != null) canonical else null
         }
 
-        fun setPackIdForLang(context: Context, lang: String, packId: String) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().putString(langPackKey(lang), packId).apply()
+        fun setPackIdForLang(context: Context, lang: String, packId: String?, speaker: Int? = null) {
+            val pack = packId?.let { requireNotNull(VoiceCatalog.byId(it)) }
+            require(lang.isNotBlank() && (pack == null || lang in pack.languages()))
+            val edit = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            if (speaker != null) {
+                require(pack != null && speaker in pack.speakers.indices)
+                edit.putInt(speakerKey(pack.id), speaker)
+            }
+            edit.putString(langPackKey(lang), pack?.id).apply()
         }
+
+        /** Same installed-only choice used when switching the voice of a running reading. */
+        fun automaticVoice(context: Context, lang: String, installed: List<VoicePack>): VoicePack? {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return SmartVoice.voiceAfterChange(
+                lang, installed, null, measuredSpeeds(prefs, installed), isSmartOn(context), activePack(context),
+            )
+        }
+
+        private fun measuredSpeeds(prefs: android.content.SharedPreferences, installed: List<VoicePack>) =
+            installed.mapNotNull { pack ->
+                val rtf = prefs.getFloat(rtfKey(pack.id), -1f)
+                if (rtf >= 0) pack.id to rtf.toDouble() else null
+            }.toMap()
 
         /**
          * `"fa"` → `"Persian"`, `"ar"` → `"Arabic"`; any other code resolves
@@ -538,27 +562,21 @@ class ReaderService : MediaBrowserService() {
          * Never interrupts reading: when the reader is READING the service Toasts
          * instead.
          */
-        fun preview(context: Context, packId: String, speakerId: Int, text: String) {
+        fun preview(context: Context, packId: String, speakerId: Int, text: String, language: String): () -> Unit {
+            val token = liveTrial.incrementAndGet()
             context.startForegroundService(
                 Intent(context, ReaderService::class.java)
                     .setAction(ACTION_PREVIEW)
                     .putExtra(EXTRA_CALLER, CALLER_TOKEN)
                     .putExtra(EXTRA_PREVIEW_PACK, packId)
                     .putExtra(EXTRA_PREVIEW_SPEAKER, speakerId)
+                    .putExtra(EXTRA_TRIAL, token)
+                    .putExtra(EXTRA_PREVIEW_LANGUAGE, language)
                     .putExtra(EXTRA_PREVIEW_TEXT, text),
             )
+            // Stop just this audition, never the paused reading or a later audition.
+            return { liveTrial.compareAndSet(token, token + 1) }
         }
-
-        /**
-         * Preview sentence for [speakerName] in [pack]: English, or Persian for
-         * Persian packs (Supertonic 3 previews in the main language, English).
-         */
-        fun previewText(context: Context, pack: VoicePack, speakerName: String): String =
-            if (bucketForPack(pack) == "fa") {
-                context.getString(R.string.preview_text_fa, speakerName)
-            } else {
-                context.getString(R.string.preview_text_en, speakerName)
-            }
 
         /** Short speaker name for previews (`Bella (American, female)` → `Bella`). */
         fun speakerShortName(pack: VoicePack, speakerId: Int): String =
@@ -910,7 +928,7 @@ class ReaderService : MediaBrowserService() {
             notifyChildrenChanged(CarBrowser.ROOT)
             notifyChildrenChanged(CarBrowser.WEBSITES)
         }
-        if (key != null && (key.startsWith(KEY_ACTIVE_PACK) || key.startsWith("speakerId."))) {
+        if (key != null && (key == KEY_SMART_VOICE || key.startsWith(KEY_ACTIVE_PACK) || key.startsWith("speakerId."))) {
             // Several keys often change together (pack, then speaker): check once.
             mainHandler.removeCallbacks(voiceChangeCheck)
             mainHandler.post(voiceChangeCheck)
@@ -1415,6 +1433,8 @@ class ReaderService : MediaBrowserService() {
                 intent.getStringExtra(EXTRA_PREVIEW_PACK) ?: "",
                 intent.getIntExtra(EXTRA_PREVIEW_SPEAKER, 0),
                 intent.getStringExtra(EXTRA_PREVIEW_TEXT) ?: "",
+                intent.getStringExtra(EXTRA_PREVIEW_LANGUAGE).orEmpty(),
+                intent.getIntExtra(EXTRA_TRIAL, 0),
             )
             else -> Log.w("Readly", "ReaderService ignoring unknown action ${intent?.action}")
         }
@@ -2291,24 +2311,27 @@ class ReaderService : MediaBrowserService() {
      * the new reading. Title and index are untouched; the previous status is
      * restored afterwards (PAUSED stays PAUSED), unless a READ took over meanwhile.
      */
-    private fun handlePreview(packId: String, speakerId: Int, text: String) {
+    private fun handlePreview(packId: String, speakerId: Int, text: String, language: String, token: Int) {
         val mySeq = previewSeq.incrementAndGet()
         previewTask = previewExecutor.submit {
-            val isCancelled = { mySeq <= previewCancelSeq.get() }
+            val isCancelled = { mySeq <= previewCancelSeq.get() || liveTrial.get() != token }
             try {
                 // A READ posted after this preview owns the track from here: leave
                 // the status alone, it is already showing the new reading.
-                if (destroyed || isCancelled()) return@submit
+                if (destroyed || mySeq <= previewCancelSeq.get()) return@submit
                 val snap = ReaderState.snapshot
-                if (snap.status == ReaderStatus.READING) {
+                if (isCancelled()) {
+                    if (snap.status == ReaderStatus.IDLE || snap.status == ReaderStatus.FINISHED) goIdle()
+                    return@submit
+                }
+                if (snap.status in setOf(ReaderStatus.READING, ReaderStatus.FETCHING, ReaderStatus.LOADING_VOICE)) {
                     mainHandler.post {
                         Toast.makeText(this, R.string.preview_busy, Toast.LENGTH_LONG).show()
                     }
-                    goIdle()
                     return@submit
                 }
                 val pack = VoiceCatalog.byId(packId)
-                if (pack == null || text.isBlank()) {
+                if (pack == null || text.isBlank() || (language.isNotBlank() && language !in pack.languages())) {
                     previewError(
                         packId,
                         IllegalStateException("Unknown voice pack $packId"),
@@ -2320,7 +2343,7 @@ class ReaderService : MediaBrowserService() {
                 // the restore below from landing after the READ takes over.
                 if (isCancelled()) return@submit
                 val sid = speakerId.coerceIn(pack.speakers.indices)
-                val name = speakerShortName(pack, sid)
+                val name = ReadingVoices.speakerName(pack, sid)
                 val prevStatus = snap.status
                 val prevText = snap.currentText
                 ReaderState.update {
@@ -2331,7 +2354,7 @@ class ReaderService : MediaBrowserService() {
                 }
                 updateNotification()
                 try {
-                    playPreviewAudio(pack, text, sid, isCancelled)
+                    playPreviewAudio(pack, text, sid, ReadingVoices.readingLanguage(language, pack), isCancelled)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return@submit
@@ -2403,15 +2426,29 @@ class ReaderService : MediaBrowserService() {
         pack: VoicePack,
         text: String,
         speakerId: Int,
+        lang: String,
         isCancelled: () -> Boolean,
     ) {
         val speed = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getFloat(KEY_SPEED, 1.0f).coerceIn(0.25f, 4.0f)
-        val lang = if (bucketForPack(pack) == "fa") "fa" else "en"
         val rate = engines.preload(pack.id)
-        val spoken = SpokenText.forVoice(text, lang, normalizeOptions(this)).text
-        val audio = engines.synthesize(pack.id, spoken, speakerId, speed, lang, isStopped = isCancelled)
-        if (audio.isEmpty() || isCancelled()) return
+        val spoken = SpokenText.forVoice(text, lang, normalizeOptions(this))
+        val notice = when (spoken.notice) {
+            SpokenNotice.APPROXIMATE_PERSIAN -> R.string.persian_approximate_notice
+            SpokenNotice.SKIPPED_TEXT -> R.string.persian_skipped_notice
+            null -> if (spoken.degraded) R.string.pronunciation_degraded_notice else null
+        }
+        if (notice != null) {
+            Log.w("Readly", "fallback=true attempted=voice-test pack=${pack.id} " +
+                "reason=${spoken.notice ?: "normalization"} taken=adjusted-text")
+            mainHandler.post {
+                if (!isCancelled()) Toast.makeText(this, notice, Toast.LENGTH_LONG).show()
+            }
+        }
+        if (isCancelled() || spoken.text.isBlank()) return
+        val audio = engines.synthesize(pack.id, spoken.text, speakerId, speed, lang, isStopped = isCancelled)
+        if (isCancelled()) return
+        check(audio.isNotEmpty()) { "Preview produced no audio" }
         val track = ensureTrack(rate)
         // A READ owns the track from here; don't touch it (a flush would drop the new
         // reading's first audio).
@@ -2501,18 +2538,18 @@ class ReaderService : MediaBrowserService() {
     }
 
     private fun previewError(packId: String, e: Throwable) {
-        val message = getString(R.string.preview_error_format, e.javaClass.name, e.message)
-        Log.e("Readly", "$message ($packId)", e)
+        val name = VoiceCatalog.byId(packId)?.let(VoiceCatalog::shortName) ?: getString(R.string.voices_title)
+        val message = (e as? PersianVoiceError)?.message ?: getString(R.string.test_voice_failed, name)
+        Log.e("Readly", "Preview failed for $packId", e)
         mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         updateNotification()
         goIdle()
     }
 
-    /** The installed pack assigned to [lang] (`"fa"`/`"ar"`), or null. */
+    /** Ignore stale assignments and packs missing from disk. */
     private fun installedLangPack(lang: String): VoicePack? {
-        if (lang != "fa" && lang != "ar") return null
         val id = packIdForLang(this, lang) ?: return null
-        val pack = VoiceCatalog.byId(id) ?: return null
+        val pack = VoiceCatalog.byId(id)?.takeIf { lang in it.languages() } ?: return null
         return if (VoiceModelStore(pack, voicesDir(), VoiceModelStore::httpUrlOpener).isInstalled()) {
             pack
         } else {
@@ -2529,10 +2566,7 @@ class ReaderService : MediaBrowserService() {
     /** Measured RTF (EMA) by pack id, for packs that have synthesized at least once. */
     private fun rtfByPack(): Map<String, Double> {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        return installedPacks().mapNotNull { pack ->
-            val rtf = prefs.getFloat(rtfKey(pack.id), -1f)
-            if (rtf >= 0) pack.id to rtf.toDouble() else null
-        }.toMap()
+        return measuredSpeeds(prefs, installedPacks())
     }
 
     /** True when another screen or download currently owns the shared install task. */
@@ -2953,6 +2987,7 @@ class ReaderService : MediaBrowserService() {
                 nextText = chunks.getOrNull(startIndex + 1)?.text.orEmpty(),
                 host = currentHost,
                 packId = docPack.id,
+                readingLanguage = lang,
                 playedChunks = 0,
                 msPerChar = avgMsPerChar(),
                 remainingChars = chunks.drop(startIndex).sumOf { chunk -> chunk.text.length },

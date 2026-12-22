@@ -2,6 +2,7 @@ package app.readly
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.util.Log
@@ -29,6 +30,7 @@ import app.readly.playback.ReaderState
 import app.readly.playback.ReaderStatus
 import app.readly.tts.ReadlyTtsService
 import app.readly.ui.ListSheet
+import app.readly.ui.VoicePicker
 import java.io.File
 import java.io.IOException
 
@@ -41,6 +43,19 @@ import java.io.IOException
  */
 class VoicesActivity : Activity(), InstallTask.Listener {
     companion object {
+        private const val LANGUAGE = "readingLanguage"
+        private const val SYSTEM = "androidSpeech"
+
+        fun openLanguage(activity: Activity, lang: String) {
+            activity.startActivity(Intent(activity, VoicesActivity::class.java).putExtra(LANGUAGE, lang))
+            activity.overridePendingTransition(R.anim.screen_slide_in, R.anim.screen_slide_out)
+        }
+
+        fun openSystem(activity: Activity) {
+            activity.startActivity(Intent(activity, VoicesActivity::class.java).putExtra(SYSTEM, true))
+            activity.overridePendingTransition(R.anim.screen_slide_in, R.anim.screen_slide_out)
+        }
+
         /** Preselect extras from the Smart voice Ask notification. */
         const val EXTRA_PRESELECT_FAMILY = "preselectFamily"
         const val EXTRA_PRESELECT_LANG = "preselectLang"
@@ -48,6 +63,8 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         const val EXTRA_PRESELECT_PACK = "preselectPack"
     }
 
+    private var picker: VoicePicker? = null
+    private val systemOnly get() = intent.getBooleanExtra(SYSTEM, false)
     private lateinit var cardsBox: LinearLayout
     private lateinit var prefs: SharedPreferences
     private lateinit var systemSpinner: Spinner
@@ -67,11 +84,25 @@ class VoicesActivity : Activity(), InstallTask.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_voices)
+        val lang = intent.getStringExtra(LANGUAGE)
+        setContentView(if (lang == null) R.layout.activity_voices else R.layout.activity_language_voices)
         findViewById<ImageButton>(R.id.backButton).setOnClickListener { closeWithTransition() }
-        cardsBox = findViewById(R.id.cardsContainer)
         prefs = getSharedPreferences(ReaderService.PREFS_NAME, MODE_PRIVATE)
-        addSystemSection()
+        if (lang != null) {
+            picker = VoicePicker(this, lang, ::startInstall, { task?.cancel() }, ::toggleSample) {
+                samples.stop()
+                playingPackId = null
+                sampleLoading = false
+            }
+            return
+        }
+        cardsBox = findViewById(R.id.cardsContainer)
+        if (systemOnly) {
+            findViewById<TextView>(R.id.voiceTitle).setText(R.string.android_speech)
+            findViewById<View>(R.id.voiceHelp).visibility = View.GONE
+            addSystemSection()
+            return
+        }
         for (info in VoiceCatalog.FAMILIES) {
             val card = Card(info)
             cards.add(card)
@@ -132,6 +163,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
 
     override fun onResume() {
         super.onResume()
+        if (systemOnly) { refreshSystemSection(); return }
         val running = (application as ReadlyApp).installTask
         if (running != null && !running.isDone) {
             task = running
@@ -149,6 +181,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
     }
 
     override fun onStop() {
+        picker?.close()
         samples.release()
         playingPackId = null
         sampleLoading = false
@@ -660,7 +693,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                 null
             }
             val mainHere = active != null && active.family == info.family && isInstalled(active)
-            val langsHere = listOf("fa", "ar").mapNotNull { bucket ->
+            val langsHere = assignedLanguages().mapNotNull { bucket ->
                 ReaderService.packIdForLang(this@VoicesActivity, bucket)
                     ?.let { VoiceCatalog.byId(it) }
                     ?.takeIf { it.family == info.family && isInstalled(it) }
@@ -792,7 +825,12 @@ class VoicesActivity : Activity(), InstallTask.Listener {
 
     /** Re-reads installed/active/installing state from disk and repaints every card. */
     private fun refresh() {
-        refreshSystemSection()
+        picker?.let {
+            it.refresh()
+            it.recordingState(playingPackId, sampleLoading)
+            task?.let { running -> updateProgress(running.lastStage, running.lastDoneBytes, running.lastTotalBytes) }
+            return
+        }
         for (card in cards) card.update()
         refreshStorage()
     }
@@ -829,6 +867,9 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                 }
             },
         )
+        card.addView(TextView(this, null, 0, R.style.Small).apply {
+            text = PhoneVoiceSettings.status(this@VoicesActivity).text
+        })
         systemSpinner = Spinner(this)
         systemSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(
@@ -894,7 +935,9 @@ class VoicesActivity : Activity(), InstallTask.Listener {
     }
 
     private fun openTtsSettings() {
-        PhoneVoiceSettings.open(this, null, getString(R.string.tts_settings_path))
+        val status = PhoneVoiceSettings.status(this)
+        PhoneVoiceSettings.open(this, if (status.isOurs) null else getString(R.string.phone_voice_toast),
+            getString(R.string.phone_voice_fallback_toast))
     }
 
     private fun refreshStorage() {
@@ -1012,6 +1055,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
     private fun sampleError(pack: VoicePack, reason: String) {
         val message = getString(R.string.sample_error_format, reason)
         Log.e("Readly", "$message (${pack.id})")
+        picker?.let { it.close(); it.setError(message); return }
         cardErrors[pack.id] = message
         cardForPack(pack.id).selectPack(pack)
         refresh()
@@ -1033,7 +1077,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         newTask.listener = this
         app.installTask = newTask
         refresh()
-        cardForPack(pack.id).setProgress(InstallStage.DOWNLOADING, 0, pack.sizeBytes)
+        updateProgress(InstallStage.DOWNLOADING, 0, pack.sizeBytes)
         app.ioExecutor.execute { newTask.run() }
     }
 
@@ -1043,12 +1087,18 @@ class VoicesActivity : Activity(), InstallTask.Listener {
 
     private fun updateProgress(stage: InstallStage, bytesDone: Long, bytesTotal: Long) {
         val id = task?.packId ?: return
+        picker?.let { it.setProgress(requireNotNull(VoiceCatalog.byId(id)), stage, bytesDone, bytesTotal); return }
         cardForPack(id).setProgress(stage, bytesDone, bytesTotal)
     }
 
     override fun onDone() {
         val id = task?.packId
         task = null
+        picker?.let { screen ->
+            screen.refresh()
+            if (!isFinishing && !isDestroyed) id?.let(VoiceCatalog::byId)?.let(screen::show)
+            return
+        }
         if (id != null) {
             Log.i("Readly", "Voice install complete ($id)")
             cardErrors.remove(id)
@@ -1079,7 +1129,12 @@ class VoicesActivity : Activity(), InstallTask.Listener {
             e.javaClass.name,
             e.message ?: "(no details)",
         )
-        Log.e("Readly", "Voice download failed", e)
+        Log.e("Readly", "Voice download failed for $id", e)
+        picker?.let {
+            it.setError(getString(R.string.voice_download_failed))
+            it.refresh()
+            return
+        }
         if (id != null) {
             cardErrors[id] = message
             VoiceCatalog.byId(id)?.let { cardForPack(it.id).selectPack(it) }
@@ -1091,14 +1146,14 @@ class VoicesActivity : Activity(), InstallTask.Listener {
     // Switch + delete
     // ------------------------------------------------------------------
 
-    /**
-     * Language bucket this pack is assigned to (`"fa"`/`"ar"`), or null when it
-     * is the main voice or not assigned. Main takes precedence.
-     */
+    private fun assignedLanguages() = prefs.all.keys
+        .filter { it.startsWith(ReaderService.langPackKey("")) }
+        .map { it.removePrefix(ReaderService.langPackKey("")) }
+
+    /** Protect every per-language choice in storage, including bilingual packs. */
     private fun langAssignment(pack: VoicePack): String? {
         if (pack.id == ReaderService.activePackId(this)) return null
-        val bucket = ReaderService.bucketForPack(pack) ?: return null
-        return if (ReaderService.packIdForLang(this, bucket) == pack.id) bucket else null
+        return pack.languages().firstOrNull { ReaderService.packIdForLang(this, it) == pack.id }
     }
 
     private fun usePack(pack: VoicePack) {
@@ -1115,7 +1170,9 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                 Toast.LENGTH_LONG,
             ).show()
         } else {
-            prefs.edit().putString(ReaderService.KEY_ACTIVE_PACK, pack.id).apply()
+            val edit = prefs.edit().putString(ReaderService.KEY_ACTIVE_PACK, pack.id)
+            if ("en" in pack.languages()) edit.remove(ReaderService.langPackKey("en"))
+            edit.apply()
             ReaderService.preload(this)
             Toast.makeText(
                 this,

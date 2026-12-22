@@ -41,6 +41,8 @@ data class ReaderSnapshot(
     val host: String = "",
     /** Pack id reading the current document ("" when none). */
     val packId: String = "",
+    /** Actual document language, including for multilingual engines. */
+    val readingLanguage: String = "",
     /** Chunks started on playback in this pipeline (for the time-left estimate). */
     val playedChunks: Int = 0,
     /** Average audio-ms per char measured so far in this document (0 = unknown). */

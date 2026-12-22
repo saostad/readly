@@ -77,8 +77,16 @@ In any app, tap **Share** and choose **Readly**, or select some text and choose
 **Read aloud**. Readly accepts links, plain text, Markdown and HTML, including
 shared `.md`, `.html`, `.txt`, and `.pdf` files, photos, and screenshots.
 
-On first launch Readly downloads the Kokoro voice (a one-time 320 MB
-download); afterwards everything runs on the phone and reading works offline.
+In **Settings**, open **Persian · فارسی** or **English**. Each language keeps
+its own choice. Tap a downloaded voice, choose a speaker if available, then
+edit the test sentence and tap **Try voice**. Only **Use for Persian** or
+**Use for English** changes your preference. **Use auto** restores automatic
+selection for that language. **Recording** plays a prerecorded example before
+a download. Once installed, voices work offline.
+
+While reading, tap the speaker or speed, then **Change voice** to see voices
+for that text. Pause before trying another voice. The reading stays paused
+until you resume.
 
 Other voices can be downloaded from **Voices**, including Phonon, an
 experimental English voice that is about 3.5× faster than real time on a Pixel
@@ -347,7 +355,7 @@ other apps speak with your downloaded voices:
 2. Tap Preferred engine and choose **Readly**.
 3. Tap the engine's Play sample button to hear it.
 
-On the Voices screen, **System voice** picks which downloaded voice other apps
+Under **Settings → Android speech**, **System voice** picks which downloaded voice other apps
 use, or leave it on Automatic for the fastest voice in each language. Speech
 from other apps is spoken as written (only links and emoji are removed); the
 app's own cleanup rules for shared text don't apply.
@@ -376,7 +384,7 @@ the [OCR model license](app/src/main/assets/ocr/LICENSE),
 [PDFBox notices](app/src/main/assets/pdfbox/NOTICE.txt), and the
 [Phonon documentation](tools/phonon/README.md) for included notices and
 licensing information; other voice models remain subject to their providers' terms.
-**Settings → Persian voice tuning** adjusts noise reduction, the noise ceiling and
+**Settings → Persian · فارسی → Tuning** adjusts noise reduction, the noise ceiling and
 speech clarity for Pocket Farsi and Tiny Ava. The defaults match Smart Voices and
 Dorna Radio. They apply offline at synthesis time. Existing model downloads still
 work. Set reduction and clarity to zero to hear the original tone.
@@ -402,7 +410,7 @@ version works offline. Pocket v2 also uses the approved recording of «دُرن�
 Tiny Ava uses its own voice. Engine changes still require an app update.
 You can keep your downloaded voices. Choose **Paste text** and try
 «اینجا رادیو دورنا است. صدای معین را در زمان معین می‌شنوید.»
-The **Sample** button in Voices plays a recording.
+Use **Try voice** to hear the installed engine with your own text.
 
 ### Browse, search, and bookmarks
 
