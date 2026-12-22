@@ -469,12 +469,6 @@ class ReaderService : MediaBrowserService() {
             return 0
         }
 
-        fun setSpeakerId(context: Context, packId: String, id: Int) {
-            val canonical = VoiceCatalog.resolvePackId(packId)
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit().putInt(speakerKey(canonical), id).apply()
-        }
-
         /**
          * Longest [read] notice kept; notices are short sentences (fallback,
          * cleanup, startup errors), and anything longer is truncated rather

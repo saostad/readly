@@ -209,7 +209,7 @@ class VoicePicker(
 
     fun close() { panel?.dismiss() }
 
-    fun show(pack: VoicePack) {
+    fun show(pack: VoicePack, trialSpeaker: Int? = null) {
         if (language !in pack.languages()) return
         close()
         val dialog = Dialog(activity, R.style.SheetDialog)
@@ -241,7 +241,7 @@ class VoicePicker(
             return button
         }
         if (pack.id in installedIds) {
-            var speaker = ReaderService.speakerIdFor(activity, pack.id).coerceIn(pack.speakers.indices)
+            var speaker = trialSpeaker ?: ReaderService.speakerIdFor(activity, pack.id).coerceIn(pack.speakers.indices)
             if (pack.speakers.size > 1) {
                 val speakers = FlowLayout(activity)
                 fun renderSpeakers() {
@@ -316,6 +316,7 @@ class VoicePicker(
                 stop?.invoke()
                 testText = input.text.toString()
                 panel = null
+                if (trialSpeaker != null && !activity.isChangingConfigurations) activity.finish()
             }
         } else {
             line(pack.rtfNote)

@@ -124,7 +124,6 @@
     <string name="tip_sub">TalkBack, Maps and other apps will use it.</string>
     <string name="footer_hint">Share → Readly · or select text → Read aloud</string>
     <string name="sheet_title">Settings</string>
-    <string name="speaker_chip_format">▶ %1$s</string>
     <string name="speed_value_format">%1$s×</string>
     <string name="auto_download_short">Auto-download on Wi-Fi</string>
     <string name="auto_download_short_help">Up to 70 MB per language</string>

@@ -46,8 +46,14 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         private const val LANGUAGE = "readingLanguage"
         private const val SYSTEM = "androidSpeech"
 
-        fun openLanguage(activity: Activity, lang: String) {
-            activity.startActivity(Intent(activity, VoicesActivity::class.java).putExtra(LANGUAGE, lang))
+        private const val TRIAL_SPEAKER = "trialSpeaker"
+
+        fun openLanguage(activity: Activity, lang: String, packId: String? = null, speaker: Int? = null) {
+            val request = Intent(activity, VoicesActivity::class.java).putExtra(LANGUAGE, lang)
+            if (packId != null && speaker != null) {
+                request.putExtra(EXTRA_PRESELECT_PACK, packId).putExtra(TRIAL_SPEAKER, speaker)
+            }
+            activity.startActivity(request)
             activity.overridePendingTransition(R.anim.screen_slide_in, R.anim.screen_slide_out)
         }
 
@@ -173,6 +179,13 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         }
         refresh()
         task?.let { updateProgress(it.lastStage, it.lastDoneBytes, it.lastTotalBytes) }
+        // A chip in Now Playing opens a trial. Only the sheet's Use button commits it.
+        if (intent.hasExtra(TRIAL_SPEAKER)) {
+            val speaker = intent.getIntExtra(TRIAL_SPEAKER, -1)
+            intent.removeExtra(TRIAL_SPEAKER)
+            val pack = intent.getStringExtra(EXTRA_PRESELECT_PACK)?.let(VoiceCatalog::byId)
+            if (pack != null && speaker in pack.speakers.indices) picker?.show(pack, speaker)
+        }
     }
 
     override fun onPause() {
@@ -1096,7 +1109,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
         task = null
         picker?.let { screen ->
             screen.refresh()
-            if (!isFinishing && !isDestroyed) id?.let(VoiceCatalog::byId)?.let(screen::show)
+            if (!isFinishing && !isDestroyed) id?.let(VoiceCatalog::byId)?.let { screen.show(it) }
             return
         }
         if (id != null) {

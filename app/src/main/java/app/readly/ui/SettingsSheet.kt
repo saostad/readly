@@ -50,7 +50,7 @@ class SettingsSheet(
             SettingsActivity.open(activity)
         }
         dialog.findViewById<TextView>(R.id.sheetLanguage).text = ReaderService.langName(language)
-        fillSpeakers(dialog, pack)
+        fillSpeakers(dialog, pack, language)
         fillSpeed(dialog)
 
         dialog.setOnDismissListener { onDismiss() }
@@ -58,7 +58,7 @@ class SettingsSheet(
         Sheets.applyFullWidth(dialog)
     }
 
-    private fun fillSpeakers(dialog: Dialog, pack: VoicePack) {
+    private fun fillSpeakers(dialog: Dialog, pack: VoicePack, language: String) {
         val box = dialog.findViewById<FlowLayout>(R.id.sheetSpeakers)
         val single = dialog.findViewById<TextView>(R.id.sheetSingleVoice)
         if (pack.speakers.size == 1) {
@@ -79,10 +79,11 @@ class SettingsSheet(
                 0,
                 if (index == selected) R.style.Chip_Selected else R.style.Chip,
             ).apply {
-                text = activity.getString(R.string.speaker_chip_format, name)
+                text = name
+                isSelected = index == selected
                 setOnClickListener {
-                    ReaderService.setSpeakerId(activity, pack.id, index)
-                    fillSpeakers(dialog, pack)
+                    dialog.dismiss()
+                    VoicesActivity.openLanguage(activity, language, pack.id, index)
                 }
             }
             box.addView(chip)
