@@ -460,8 +460,8 @@ class ReaderService : MediaBrowserService() {
             if (prefs.contains(speakerKey(canonical))) {
                 return prefs.getInt(speakerKey(canonical), 0)
             }
-            // A speaker setting stored under an old Piper id moves with the pack.
-            for ((old, target) in VoiceCatalog.PIPER_ALIASES) {
+            // A speaker setting stored under an old pack id moves with the pack.
+            for ((old, target) in VoiceCatalog.PACK_ALIASES) {
                 if (target == canonical && prefs.contains(speakerKey(old))) {
                     return prefs.getInt(speakerKey(old), 0)
                 }

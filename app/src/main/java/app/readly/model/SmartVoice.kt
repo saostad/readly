@@ -36,7 +36,7 @@ object SmartVoice {
      */
     fun rank(pack: VoicePack): Int {
         when (pack.id) {
-            "tiny-ava", "tiny-ava-v2" -> return 12
+            "tiny-ava-v2" -> return 12
             "pocket-farsi-v2", "pocket-v2-dariush" -> return 11
             "kokoro-en" -> return 9
             "supertonic-3" -> return 8
@@ -69,7 +69,7 @@ object SmartVoice {
         // A pack with no download host is never a download recommendation.
         val downloadable = all.filter { it.downloadable }
         if (lang == "fa") {
-            downloadable.find { it.id == "tiny-ava" }?.let { return it }
+            downloadable.find { it.id == "tiny-ava-v2" }?.let { return it }
             downloadable.find { it.id == "pocket-farsi-v2" }?.let { return it }
         }
         val piper = downloadable.filter { it.family == VoiceFamily.PIPER && lang in it.languages() }

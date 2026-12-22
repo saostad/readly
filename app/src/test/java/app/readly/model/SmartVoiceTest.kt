@@ -255,10 +255,10 @@ class SmartVoiceTest {
 
     @Test
     fun recommendedPack_fa_returnsTinyAvaAndFallsBackThroughPocketToPiper() {
-        val tinyAva = pack("tiny-ava")
+        val tinyAva = pack("tiny-ava-v2")
         val v2 = pack("pocket-farsi-v2")
         val piper = pack("piper-fa_IR-amir-medium")
-        assertEquals("tiny-ava", SmartVoice.recommendedPack("fa")!!.id)
+        assertEquals("tiny-ava-v2", SmartVoice.recommendedPack("fa")!!.id)
         assertEquals(v2, SmartVoice.recommendedPack("fa", listOf(piper, v2)))
         assertEquals(piper, SmartVoice.recommendedPack("fa", listOf(piper)))
         assertEquals(tinyAva, SmartVoice.recommendedPack("fa", listOf(piper, v2, tinyAva)))
@@ -279,17 +279,17 @@ class SmartVoiceTest {
             SmartVoice.Choice.Use(pack("pocket-farsi-v2")),
             SmartVoice.pick("fa", installed, null, emptyMap(), true),
         )
-        assertTrue(SmartVoice.rank(pack("tiny-ava")) > SmartVoice.rank(pack("pocket-farsi-v2")))
+        assertTrue(SmartVoice.rank(pack("tiny-ava-v2")) > SmartVoice.rank(pack("pocket-farsi-v2")))
         assertTrue(SmartVoice.rank(pack("pocket-farsi-v2")) > SmartVoice.rank(pack("kokoro-en")))
         assertEquals(
-            SmartVoice.Choice.Use(pack("tiny-ava")),
-            SmartVoice.pick("fa", listOf(pack("pocket-farsi-v2"), pack("tiny-ava")), null, emptyMap(), true),
+            SmartVoice.Choice.Use(pack("tiny-ava-v2")),
+            SmartVoice.pick("fa", listOf(pack("pocket-farsi-v2"), pack("tiny-ava-v2")), null, emptyMap(), true),
         )
     }
 
     @Test
     fun pick_faMissing_autoDownloadsTinyAvaOnWifiAndAsksWhenMetered() {
-        val tinyAva = pack("tiny-ava")
+        val tinyAva = pack("tiny-ava-v2")
         assertEquals(
             SmartVoice.Choice.AutoDownload(tinyAva),
             SmartVoice.pick(

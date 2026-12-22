@@ -139,7 +139,7 @@ object VoiceCatalog {
      * Install dirs of voices removed from the catalog. Nothing can list or delete
      * them any more, so [VoiceModelStore.deleteRetired] frees the space.
      */
-    val RETIRED_DIRS = listOf("pocket-farsi-v1")
+    val RETIRED_DIRS = listOf("pocket-farsi-v1", "tiny-ava")
 
     /** The 31 language codes Supertonic 3 covers (sherpa's example list). */
     val SUPERTONIC3_LANGS: Set<String> = setOf(
@@ -256,23 +256,6 @@ object VoiceCatalog {
             sampleRes = R.raw.sample_kitten_mini,
         ),
         VoicePack(
-            id = "tiny-ava",
-            displayName = "Tiny Ava",
-            variant = "Parisa",
-            voiceName = null,
-            family = VoiceFamily.TINY_AVA,
-            archive = "",
-            sizeBytes = models.getJSONObject("tiny-ava").getLong("size"),
-            sha256 = models.getJSONObject("tiny-ava").getString("sha256"),
-            topDir = modelDir("tiny-ava"),
-            modelFile = "tiny-ava-parisa.onnx",
-            speakers = listOf("Parisa"),
-            rtfNote = "Very fast, lightweight Persian",
-            sampleRes = R.raw.sample_tiny_ava,
-            lang = "fa",
-            fileUrl = models.getJSONObject("tiny-ava").getString("url"),
-        ),
-        VoicePack(
             id = "tiny-ava-v2",
             displayName = "Tiny Ava",
             variant = "Mana",
@@ -380,11 +363,9 @@ object VoiceCatalog {
     private fun requirePiper(): List<VoicePack> =
         piperPacks ?: error("VoiceCatalog is not loaded: call ensureLoaded(context) first")
 
-    /**
-     * Old hand-written Piper ids → generated ids (round 15). The archives, sizes,
-     * hashes and install dirs are identical, so installed voices keep working.
-     */
-    val PIPER_ALIASES: Map<String, String> = mapOf(
+    /** Keep saved voice assignments when a pack is replaced or renamed. */
+    val PACK_ALIASES: Map<String, String> = mapOf(
+        "tiny-ava" to "tiny-ava-v2",
         "piper-lessac" to "piper-en_US-lessac-medium",
         "piper-ryan" to "piper-en_US-ryan-medium",
         "piper-amy" to "piper-en_US-amy-medium",
@@ -394,18 +375,18 @@ object VoiceCatalog {
     )
 
     /**
-     * Canonical id for [id]: follows [PIPER_ALIASES] when the target exists in the
+     * Canonical id for [id]: follows [PACK_ALIASES] when the target exists in the
      * catalog, otherwise [id] unchanged.
      */
     fun resolvePackId(id: String): String {
-        val target = PIPER_ALIASES[id] ?: return id
+        val target = PACK_ALIASES[id] ?: return id
         return if (ALL.any { it.id == target }) target else id
     }
 
-    /** The pack with [id], following [PIPER_ALIASES]; null when unknown. */
+    /** The pack with [id], following [PACK_ALIASES]; null when unknown. */
     fun byId(id: String): VoicePack? =
         ALL.find { it.id == id }
-            ?: PIPER_ALIASES[id]?.let { target -> ALL.find { it.id == target } }
+            ?: PACK_ALIASES[id]?.let { target -> ALL.find { it.id == target } }
 
     /** Maps one generated entry to a [VoicePack]. Pure; also covered by tests. */
     fun packFromEntry(e: PiperVoiceEntry): VoicePack {

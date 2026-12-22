@@ -73,9 +73,9 @@ class VoiceModelStoreTest {
 
     @Test
     fun isInstalled_tinyAvaPack_needsOnlyOnnxAndMarker() {
-        val tinyAva = VoiceCatalog.byId("tiny-ava")!!
+        val tinyAva = VoiceCatalog.byId("tiny-ava-v2")!!
         val base = temp.newFolder("voices")
-        touch(base, "${tinyAva.topDir}/tiny-ava-parisa.onnx")
+        touch(base, "${tinyAva.topDir}/tiny-ava-v2.onnx")
         val store = VoiceModelStore(tinyAva, base, { _, _ -> error("must not download") })
 
         assertFalse(store.isInstalled())

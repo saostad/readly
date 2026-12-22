@@ -782,6 +782,6 @@ class MainActivity : Activity(), InstallTask.Listener {
         const val EXTRA_NEED_VOICE = "needVoice"
 
         /** The Persian-only setup alternative to the main voice. */
-        const val POCKET_PACK_ID = "tiny-ava"
+        const val POCKET_PACK_ID = "tiny-ava-v2"
     }
 }

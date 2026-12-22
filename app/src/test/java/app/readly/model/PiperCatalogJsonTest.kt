@@ -51,7 +51,7 @@ class PiperCatalogJsonTest {
     @Test
     fun everyAliasTarget_exists() {
         val ids = load().map { it.id }.toSet()
-        for ((old, target) in VoiceCatalog.PIPER_ALIASES) {
+        for ((old, target) in VoiceCatalog.PACK_ALIASES.filterKeys { it.startsWith("piper-") }) {
             assertTrue("$old -> $target is missing from the JSON", target in ids)
         }
     }

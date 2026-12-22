@@ -15,8 +15,8 @@ class ReadingVoicesTest {
         val en = ReadingVoices.available("en", VoiceCatalog.ALL, installed)
         assertEquals("pocket-farsi-v2", fa.first().id)
         assertEquals("supertonic-2", en.first().id)
-        assertTrue(fa.any { it.id == "tiny-ava" })
-        assertFalse(en.any { it.id == "tiny-ava" || it.id == "pocket-farsi-v2" })
+        assertTrue(fa.any { it.id == "tiny-ava-v2" })
+        assertFalse(en.any { it.id == "tiny-ava-v2" || it.id == "pocket-farsi-v2" })
         assertFalse(fa.any { it.family == VoiceFamily.SUPERTONIC })
         assertEquals(VoiceCatalog.ALL.filter { "en" in it.languages() && "fa" in it.languages() }.toSet(),
             fa.intersect(en.toSet()))
@@ -25,19 +25,19 @@ class ReadingVoicesTest {
 
     @Test fun bilingualPiperUsesDocumentLanguageEvenForEnglish() {
         val bilingual = VoiceCatalog.ALL.first { it.lang == "fa_en" }
-        val installed = listOf(bilingual, pack("tiny-ava"), pack("supertonic-2"))
+        val installed = listOf(bilingual, pack("tiny-ava-v2"), pack("supertonic-2"))
         for (language in listOf("en", "fa")) {
             assertEquals(language, ReadingVoices.readingLanguage(language, bilingual))
             assertEquals(bilingual, ReadingVoices.assigned(language, bilingual.id, installed))
         }
-        assertNull(ReadingVoices.assigned("en", "tiny-ava", installed))
+        assertNull(ReadingVoices.assigned("en", "tiny-ava-v2", installed))
         assertNull(ReadingVoices.assigned("fa", "pocket-farsi-v2", installed))
         assertEquals("fa", ReadingVoices.readingLanguage("", pack("pocket-farsi-v2")))
     }
 
     @Test fun personalChoiceWinsAndAutomaticRespectsSpeedAndMain() {
         val pocket = pack("pocket-farsi-v2")
-        val tiny = pack("tiny-ava")
+        val tiny = pack("tiny-ava-v2")
         val main = pack("supertonic-2")
         val installed = listOf(main, tiny, pocket, pack("kokoro-en"))
         fun resolve(lang: String, saved: String?, speed: Map<String, Double> = emptyMap()) =
@@ -48,7 +48,7 @@ class ReadingVoicesTest {
         assertEquals(pack("kokoro-en"), resolve("en", "kokoro-en"))
         assertEquals(pocket, resolve("fa", null, mapOf(tiny.id to 1.4)))
         assertEquals("Pocket v2 · Dorna Radio", ReadingVoices.label(pocket, 0))
-        assertEquals("Tiny Ava Parisa", ReadingVoices.label(tiny, 0))
+        assertEquals("Tiny Ava v2 · Mana", ReadingVoices.label(tiny, 0))
     }
 
     @Test fun piperLabelsAndNamedSpeakersDoNotRepeatTheName() {

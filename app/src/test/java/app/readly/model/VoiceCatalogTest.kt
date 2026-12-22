@@ -297,7 +297,7 @@ class VoiceCatalogTest {
 
     @Test
     fun oldPiperIds_resolveViaAlias() {
-        for ((old, target) in VoiceCatalog.PIPER_ALIASES) {
+        for ((old, target) in VoiceCatalog.PACK_ALIASES) {
             assertEquals(target, VoiceCatalog.byId(old)!!.id)
             assertEquals(target, VoiceCatalog.resolvePackId(old))
         }
@@ -380,16 +380,12 @@ class VoiceCatalogTest {
     }
 
     @Test
-    fun tinyAvaPack_hasExpectedFields() {
-        val tinyAva = VoiceCatalog.byId("tiny-ava")!!
-        assertEquals(VoiceFamily.TINY_AVA, tinyAva.family)
-        assertEquals("Tiny Ava", tinyAva.displayName)
-        assertEquals("Parisa", tinyAva.variant)
-        assertEquals(setOf("fa"), tinyAva.languages())
-        assertEquals(listOf("Parisa"), tinyAva.speakers)
-        checkDornaModel(tinyAva)
-        assertEquals("tiny-ava-parisa.onnx", tinyAva.modelFile)
-        assertEquals(app.readly.R.raw.sample_tiny_ava, tinyAva.sampleRes)
+    fun retiredTinyAvaIsNotOfferedAndSavedChoicesResolveToMana() {
+        assertTrue(VoiceCatalog.ALL.none { it.id == "tiny-ava" || it.modelFile == "tiny-ava-parisa.onnx" })
+        assertEquals("tiny-ava-v2", VoiceCatalog.resolvePackId("tiny-ava"))
+        assertEquals("tiny-ava-v2", VoiceCatalog.byId("tiny-ava")!!.id)
+        assertEquals(listOf("Mana"), VoiceCatalog.packsFor(VoiceFamily.TINY_AVA).single().speakers)
+        assertTrue("tiny-ava" in VoiceCatalog.RETIRED_DIRS)
     }
 
     @Test
