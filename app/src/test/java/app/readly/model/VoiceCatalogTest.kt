@@ -393,6 +393,28 @@ class VoiceCatalogTest {
     }
 
     @Test
+    fun manaAndPrivateDariushUseSeparateOfflineModels() {
+        val mana = VoiceCatalog.byId("tiny-ava-v2")!!
+        checkDornaModel(mana)
+        assertEquals(VoiceFamily.TINY_AVA, mana.family)
+        assertEquals("tiny-ava-v2.onnx", mana.modelFile)
+        val dariush = VoiceCatalog.byId("pocket-v2-dariush")!!
+        assertEquals(VoiceFamily.POCKET, dariush.family)
+        assertEquals("dariush.onnx", dariush.modelFile)
+        assertFalse(dariush.downloadable)
+        assertFalse(dariush.hasRecording)
+        assertFalse(mana.hasRecording)
+        assertEquals("Tiny Ava v2 · Mana", ReadingVoices.label(mana, 0))
+        assertEquals("Pocket v2 · Dariush", ReadingVoices.label(dariush, 0))
+        val catalog = listOf(dariush, mana)
+        assertEquals(listOf(mana), ReadingVoices.available("fa", catalog, emptySet()))
+        val local = setOf(dariush.id, mana.id)
+        assertEquals(catalog, ReadingVoices.available("fa", catalog, local))
+        assertTrue(ReadingVoices.available("en", catalog, local).isEmpty())
+        for (pack in catalog) assertEquals(pack, ReadingVoices.assigned("fa", pack.id, catalog))
+    }
+
+    @Test
     fun pocketV2Pack_hasExpectedFields() {
         val pocket = VoiceCatalog.byId("pocket-farsi-v2")!!
         assertEquals(VoiceFamily.POCKET, pocket.family)

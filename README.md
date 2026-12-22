@@ -84,6 +84,10 @@ edit the test sentence and tap **Try voice**. Only **Use for Persian** or
 selection for that language. **Recording** plays a prerecorded example before
 a download. Once installed, voices work offline.
 
+**Tiny Ava v2 · Mana** reads Persian on the device. **Pocket v2 · Dariush**
+appears when the private pack is installed. Both support **Try voice** with
+your own text. The Mac radio’s voice conversion step runs separately.
+
 While reading, tap the speaker or speed, then **Change voice** to see voices
 for that text. Pause before trying another voice. The reading stays paused
 until you resume.

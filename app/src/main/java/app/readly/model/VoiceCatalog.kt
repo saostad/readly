@@ -88,6 +88,8 @@ data class VoicePack(
     val downloadable: Boolean
         get() = archive.isNotEmpty() || fileUrl != null
 
+    val hasRecording: Boolean get() = sampleRes != 0 || sampleUrl != null
+
     /** Base name of the sample clip in `res/raw` (`.ogg` suffix not included). */
     val sampleName: String
         get() = "sample_" + id.replace('-', '_')
@@ -271,6 +273,23 @@ object VoiceCatalog {
             fileUrl = models.getJSONObject("tiny-ava").getString("url"),
         ),
         VoicePack(
+            id = "tiny-ava-v2",
+            displayName = "Tiny Ava",
+            variant = "Mana",
+            voiceName = null,
+            family = VoiceFamily.TINY_AVA,
+            archive = "",
+            sizeBytes = models.getJSONObject("tiny-ava-v2").getLong("size"),
+            sha256 = models.getJSONObject("tiny-ava-v2").getString("sha256"),
+            topDir = modelDir("tiny-ava-v2"),
+            modelFile = "tiny-ava-v2.onnx",
+            speakers = listOf("Mana"),
+            rtfNote = "Persian · Mana",
+            sampleRes = 0,
+            lang = "fa",
+            fileUrl = models.getJSONObject("tiny-ava-v2").getString("url"),
+        ),
+        VoicePack(
             id = "pocket-farsi-v2",
             displayName = "Pocket Farsi",
             variant = "v2",
@@ -286,6 +305,22 @@ object VoiceCatalog {
             sampleRes = R.raw.sample_pocket_farsi_v2,
             lang = "fa",
             fileUrl = models.getJSONObject("pocket-farsi-v2").getString("url"),
+        ),
+        VoicePack(
+            id = "pocket-v2-dariush",
+            displayName = "Pocket Farsi",
+            variant = "Dariush",
+            voiceName = null,
+            family = VoiceFamily.POCKET,
+            archive = "",
+            sizeBytes = 226_386_655L,
+            sha256 = "d08ff559a9b29a6d16b4e74f17e59affb3916d5452d6df59cf5b0fc0fe329f8f",
+            topDir = "pocket-v2-dariush",
+            modelFile = "dariush.onnx",
+            speakers = listOf("Dariush"),
+            rtfNote = "Local Persian voice",
+            sampleRes = 0,
+            lang = "fa",
         ),
         VoicePack(
             id = "phonon-31m-en",
@@ -464,8 +499,8 @@ object VoiceCatalog {
             VoiceFamilyInfo(VoiceFamily.KOKORO, "Kokoro", "Most natural · 11 voices"),
             VoiceFamilyInfo(VoiceFamily.PIPER, "Piper", piperTagline()),
             VoiceFamilyInfo(VoiceFamily.KITTEN, "Kitten", "Compact · 8 voices"),
-            VoiceFamilyInfo(VoiceFamily.TINY_AVA, "Tiny Ava", "Fast, lightweight Persian · 1 voice"),
-            VoiceFamilyInfo(VoiceFamily.POCKET, "Pocket", "Natural Persian · 1 voice"),
+            VoiceFamilyInfo(VoiceFamily.TINY_AVA, "Tiny Ava", "Fast, lightweight Persian"),
+            VoiceFamilyInfo(VoiceFamily.POCKET, "Pocket", "Natural Persian"),
             VoiceFamilyInfo(VoiceFamily.PHONON, "Phonon", "Natural English, experimental · 8 voices"),
         )
     }
@@ -573,6 +608,7 @@ object VoiceCatalog {
      */
     fun shortName(pack: VoicePack): String {
         val title = familyInfo(pack.family).title
+        if (pack.id == "tiny-ava-v2" || pack.id == "pocket-v2-dariush") return "$title v2 · ${pack.variant}"
         return when (pack.family) {
             VoiceFamily.SUPERTONIC, VoiceFamily.KITTEN, VoiceFamily.TINY_AVA, VoiceFamily.POCKET, VoiceFamily.PHONON ->
                 "$title ${pack.variant}"

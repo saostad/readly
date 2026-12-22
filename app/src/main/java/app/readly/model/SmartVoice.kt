@@ -36,8 +36,8 @@ object SmartVoice {
      */
     fun rank(pack: VoicePack): Int {
         when (pack.id) {
-            "tiny-ava" -> return 12
-            "pocket-farsi-v2" -> return 11
+            "tiny-ava", "tiny-ava-v2" -> return 12
+            "pocket-farsi-v2", "pocket-v2-dariush" -> return 11
             "kokoro-en" -> return 9
             "supertonic-3" -> return 8
             "kokoro-en-compact" -> return 7

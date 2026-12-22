@@ -11,7 +11,7 @@ object ReadingVoices {
         language: String,
         catalog: List<VoicePack>,
         installedIds: Set<String>,
-    ): List<VoicePack> = catalog.filter { language in it.languages() }
+    ): List<VoicePack> = catalog.filter { language in it.languages() && (it.downloadable || it.id in installedIds) }
         .sortedWith(compareByDescending<VoicePack> { it.id in installedIds }
             .thenBy { it.family == VoiceFamily.PIPER })
 
@@ -21,7 +21,7 @@ object ReadingVoices {
 
     fun speakerName(pack: VoicePack, index: Int): String =
         when (pack.family) {
-            VoiceFamily.POCKET -> "Dorna Radio"
+            VoiceFamily.POCKET -> if (pack.id == "pocket-farsi-v2") "Dorna Radio" else pack.speakers.single()
             VoiceFamily.PIPER -> pack.voiceName.orEmpty().substringBefore(" (")
             else -> pack.speakers[index.coerceIn(pack.speakers.indices)].substringBefore(" (")
         }

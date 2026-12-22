@@ -244,7 +244,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
 
         /** Default: see [defaultIn]. */
         var selectedPackId: String =
-            defaultIn(if (info.family == VoiceFamily.PIPER) chipPacks() else VoiceCatalog.packsFor(info.family)).id
+            defaultIn(chipPacks()).id
 
         val root: LinearLayout = LinearLayout(this@VoicesActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -440,7 +440,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
          * control).
          */
         fun chipPacks(): List<VoicePack> {
-            val packs = VoiceCatalog.packsFor(info.family)
+            val packs = VoiceCatalog.packsFor(info.family).filter { it.downloadable || isInstalled(it) }
             return if (info.family == VoiceFamily.PIPER) {
                 packs.filter { it.lang == piperLang && it.voiceName == piperVoice }
             } else {
@@ -745,6 +745,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                     ?.joinToString { VoiceCatalog.shortName(it) }
                     ?.let { getString(R.string.family_in_use_format, it) },
             ).joinToString("\n")
+            sampleButton.visibility = if (pack.hasRecording) View.VISIBLE else View.GONE
             sampleButton.setText(
                 when {
                     playingPackId != pack.id -> R.string.sample_button

@@ -133,8 +133,8 @@ class VoicePicker(
         val q = search.text.toString()
         visible = if (q.isBlank()) packs else packs.filter {
             val aliases = when (it.family) {
-                VoiceFamily.POCKET -> "Dorna Radio دورنا درنا پاکت"
-                VoiceFamily.TINY_AVA -> "پریسا آوا"
+                VoiceFamily.POCKET -> if (it.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
+                VoiceFamily.TINY_AVA -> if (it.id == "tiny-ava-v2") "مانا آوا" else "پریسا آوا"
                 else -> ""
             }
             ReadingVoices.matches(q, "${VoiceCatalog.shortName(it)} ${it.speakers.joinToString(" ")} $aliases")
@@ -320,7 +320,9 @@ class VoicePicker(
             }
         } else {
             line(pack.rtfNote)
-            sample = action(activity.getString(R.string.sample_button)) { recording(pack) }
+            if (pack.hasRecording) {
+                sample = action(activity.getString(R.string.sample_button)) { recording(pack) }
+            }
             action(VoiceCatalog.downloadLabel(pack.sizeMb), primary = true) {
                 dialog.dismiss()
                 setError(null)
