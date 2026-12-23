@@ -32,6 +32,20 @@ object ReadingVoices {
         return if (person.isBlank() || name.contains(person, ignoreCase = true)) name else "$name · $person"
     }
 
+    fun matches(query: String, pack: VoicePack): Boolean {
+        val aliases = when (pack.family) {
+            VoiceFamily.POCKET -> if (pack.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
+            VoiceFamily.TINY_AVA -> when (pack.id) {
+                "tiny-ava-v2-dariush-neural" -> "داریوش عصبی نورال آوا"
+                "tiny-ava-v2-dariush" -> "داریوش سریع آوا"
+                "tiny-ava-v2-parisa" -> "پریسا آوا"
+                else -> "مانا آوا"
+            }
+            else -> ""
+        }
+        return matches(query, "${VoiceCatalog.shortName(pack)} ${pack.speakers.joinToString(" ")} $aliases")
+    }
+
     fun matches(query: String, description: String): Boolean {
         val text = description.lowercase()
         val terms = query.lowercase().split(words).filter(String::isNotBlank)

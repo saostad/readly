@@ -56,6 +56,15 @@ class ReadingVoicesTest {
         assertEquals("Supertonic v2 · Voice 3", ReadingVoices.label(pack("supertonic-2"), 2))
     }
 
+    @Test fun neuralDariushUsesItsOwnPersianSearchTerms() {
+        val neural = pack("tiny-ava-v2-dariush-neural")
+        assertTrue(ReadingVoices.matches("داریوش", neural))
+        assertTrue(ReadingVoices.matches("Dariush Neural", neural))
+        assertFalse(ReadingVoices.matches("مانا", neural))
+        assertFalse(ReadingVoices.matches("سریع", neural))
+        assertTrue(ReadingVoices.matches("داریوش سریع", pack("tiny-ava-v2-dariush")))
+    }
+
     @Test fun voiceSearchHandlesCasePersianAndOneEditInAnyWord() {
         val title = "Pocket v2 Dorna Radio دورنا"
         for (q in listOf("POCKET", "pocKet v2", "pocet", "pockket", "packEt", "pockte", "دورنا", "درونا")) {

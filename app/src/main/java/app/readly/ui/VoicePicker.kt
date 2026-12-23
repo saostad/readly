@@ -23,7 +23,6 @@ import app.readly.VoicesActivity
 import app.readly.model.InstallStage
 import app.readly.model.ReadingVoices
 import app.readly.model.VoiceCatalog
-import app.readly.model.VoiceFamily
 import app.readly.model.VoiceModelStore
 import app.readly.model.VoicePack
 import app.readly.playback.ReaderService
@@ -131,18 +130,7 @@ class VoicePicker(
 
     private fun filter() {
         val q = search.text.toString()
-        visible = if (q.isBlank()) packs else packs.filter {
-            val aliases = when (it.family) {
-                VoiceFamily.POCKET -> if (it.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
-                VoiceFamily.TINY_AVA -> when (it.id) {
-                    "tiny-ava-v2-dariush" -> "داریوش سریع آوا"
-                    "tiny-ava-v2-parisa" -> "پریسا آوا"
-                    else -> "مانا آوا"
-                }
-                else -> ""
-            }
-            ReadingVoices.matches(q, "${VoiceCatalog.shortName(it)} ${it.speakers.joinToString(" ")} $aliases")
-        }
+        visible = if (q.isBlank()) packs else packs.filter { ReadingVoices.matches(q, it) }
         rows.notifyDataSetChanged()
     }
 
