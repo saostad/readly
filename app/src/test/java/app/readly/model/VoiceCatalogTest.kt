@@ -384,7 +384,17 @@ class VoiceCatalogTest {
         assertTrue(VoiceCatalog.ALL.none { it.id == "tiny-ava" || it.modelFile == "tiny-ava-parisa.onnx" })
         assertEquals("tiny-ava-v2", VoiceCatalog.resolvePackId("tiny-ava"))
         assertEquals("tiny-ava-v2", VoiceCatalog.byId("tiny-ava")!!.id)
-        assertEquals(listOf("Mana"), VoiceCatalog.packsFor(VoiceFamily.TINY_AVA).single().speakers)
+        val ava = VoiceCatalog.packsFor(VoiceFamily.TINY_AVA)
+        assertEquals(listOf("Mana"), ava.single { it.downloadable }.speakers)
+        val profiles = ava.filterNot { it.downloadable }
+        assertEquals(setOf("Parisa", "Dariush · Fast"), profiles.map { it.variant }.toSet())
+        assertTrue(ReadingVoices.available("fa", profiles, emptySet()).isEmpty())
+        for (profile in profiles) {
+            assertEquals("tiny-ava-v2", profile.basePackId)
+            assertEquals("Tiny Ava v2 · ${profile.variant}", ReadingVoices.label(profile, 0))
+            assertEquals(listOf(profile), ReadingVoices.available("fa", profiles, setOf(profile.id)))
+            assertFalse(VoiceCatalog.segmentLabel(profile.variant, profile.sizeMb).contains("0 MB"))
+        }
         assertTrue("tiny-ava" in VoiceCatalog.RETIRED_DIRS)
     }
 

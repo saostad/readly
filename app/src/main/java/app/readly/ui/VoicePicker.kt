@@ -134,7 +134,11 @@ class VoicePicker(
         visible = if (q.isBlank()) packs else packs.filter {
             val aliases = when (it.family) {
                 VoiceFamily.POCKET -> if (it.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
-                VoiceFamily.TINY_AVA -> "مانا آوا"
+                VoiceFamily.TINY_AVA -> when (it.id) {
+                    "tiny-ava-v2-dariush" -> "داریوش سریع آوا"
+                    "tiny-ava-v2-parisa" -> "پریسا آوا"
+                    else -> "مانا آوا"
+                }
                 else -> ""
             }
             ReadingVoices.matches(q, "${VoiceCatalog.shortName(it)} ${it.speakers.joinToString(" ")} $aliases")

@@ -107,6 +107,11 @@ class VoiceModelStore(
         internal fun isPackInstalled(base: File, pack: VoicePack): Boolean {
             val dir = File(base, pack.topDir)
             if (!File(dir, COMPLETE_MARKER).isFile) return false
+            pack.basePackId?.let { id ->
+                val shared = VoiceCatalog.byId(id) ?: return false
+                if (shared.basePackId != null || !isPackInstalled(base, shared)) return false
+                if (File(dir, pack.modelFile).length() != pack.sizeBytes) return false
+            }
             if (requiredFiles(pack).any { !File(dir, it).isFile }) return false
             return pack.family == VoiceFamily.SUPERTONIC ||
                 pack.family == VoiceFamily.TINY_AVA ||

@@ -33,6 +33,23 @@ class VoiceModelStoreTest {
         kokoro = VoiceCatalog.byId(VoiceCatalog.KOKORO_ID)!!
     }
 
+    @Test
+    fun localProfilesNeedTheSharedModelAndACompleteProfile() {
+        val base = temp.newFolder()
+        val profile = VoiceCatalog.byId("tiny-ava-v2-dariush")!!
+        val shared = VoiceCatalog.byId(profile.basePackId!!)!!
+        touch(base, "${profile.topDir}/.complete")
+        val weights = File(base, "${profile.topDir}/${profile.modelFile}")
+        weights.writeBytes(ByteArray(profile.sizeBytes.toInt()))
+        assertFalse(VoiceModelStore.isPackInstalled(base, profile))
+        touch(base, "${shared.topDir}/.complete")
+        touch(base, "${shared.topDir}/${shared.modelFile}")
+        assertTrue(VoiceModelStore.isPackInstalled(base, profile))
+        weights.writeBytes(byteArrayOf(1))
+        assertFalse(VoiceModelStore.isPackInstalled(base, profile))
+        assertTrue(VoiceModelStore.isPackInstalled(base, shared))
+    }
+
     private val piperTestPack = VoicePack(
         id = "test-piper",
         displayName = "Test Piper",

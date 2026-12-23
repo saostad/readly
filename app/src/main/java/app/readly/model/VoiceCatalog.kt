@@ -67,6 +67,7 @@ data class VoicePack(
     val fileUrl: String? = null,
     val archiveUrl: String? = null,
     val about: String? = null,
+    val basePackId: String? = null,
 ) {
     /**
      * Download URL: [fileUrl] for single-file packs, then [archiveUrl] for
@@ -128,6 +129,24 @@ object VoiceCatalog {
         require(sha.matches(Regex("[a-f0-9]{64}"))) { "Invalid Persian voice revision." }
         return if (sha == record.getString("original")) id else "$id-$sha"
     }
+
+    private fun avaProfile(name: String, label: String, bytes: Long, sha: String) = VoicePack(
+        id = "tiny-ava-v2-$name",
+        displayName = "Tiny Ava",
+        variant = label,
+        voiceName = null,
+        family = VoiceFamily.TINY_AVA,
+        archive = "",
+        sizeBytes = bytes,
+        sha256 = sha,
+        topDir = "tiny-ava-v2-$name",
+        modelFile = "$name.ava",
+        speakers = listOf(label),
+        rtfNote = "Local Persian voice",
+        sampleRes = 0,
+        lang = "fa",
+        basePackId = "tiny-ava-v2",
+    )
 
     /** Fresh installs download this pack. */
     const val DEFAULT_ID = "supertonic-2"
@@ -271,6 +290,14 @@ object VoiceCatalog {
             sampleRes = 0,
             lang = "fa",
             fileUrl = models.getJSONObject("tiny-ava-v2").getString("url"),
+        ),
+        avaProfile(
+            "dariush", "Dariush · Fast", 137_825L,
+            "8e6745f67554586328b8dc3de3b1d0797e1161ac2442cdb3fdef7c9a476e9aad",
+        ),
+        avaProfile(
+            "parisa", "Parisa", 73L,
+            "967f5d32a5771ec56137da56fe03ee8db8d1a7ced42ddfaa8a500489f2858091",
         ),
         VoicePack(
             id = "pocket-farsi-v2",
@@ -550,7 +577,8 @@ object VoiceCatalog {
     fun markInUse(label: String, inUse: Boolean): String = if (inUse) "✓ $label" else label
 
     /** Family-card segment: `"v2 · 85 MB"`, `"Full · 320 MB"`. */
-    fun segmentLabel(variant: String, sizeMb: Int): String = "$variant · $sizeMb MB"
+    fun segmentLabel(variant: String, sizeMb: Int): String =
+        if (sizeMb == 0) variant else "$variant · $sizeMb MB"
 
     /** Piper Size segment: `"Full · 67 MB"` or `"Compact · 21 MB"`. */
     fun sizeLabel(compact: Boolean, sizeMb: Int): String =
@@ -589,7 +617,7 @@ object VoiceCatalog {
      */
     fun shortName(pack: VoicePack): String {
         val title = familyInfo(pack.family).title
-        if (pack.id == "tiny-ava-v2" || pack.id == "pocket-v2-dariush") return "$title v2 · ${pack.variant}"
+        if (pack.family == VoiceFamily.TINY_AVA || pack.id == "pocket-v2-dariush") return "$title v2 · ${pack.variant}"
         return when (pack.family) {
             VoiceFamily.SUPERTONIC, VoiceFamily.KITTEN, VoiceFamily.TINY_AVA, VoiceFamily.POCKET, VoiceFamily.PHONON ->
                 "$title ${pack.variant}"
