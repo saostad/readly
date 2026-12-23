@@ -117,12 +117,6 @@ data class VoicePack(
  * `Application.onCreate` before anything touches [ALL]; tests use [loadForTests].
  */
 object VoiceCatalog {
-    const val MANA_DARIUSH = "mana-dariush"
-    const val MANA = "tiny-ava-v2"
-    const val PREPARE = "prepare.onnx"
-    const val STEP = "step.onnx"
-    const val VOCODER = "vocoder.onnx"
-
     private val models = org.json.JSONObject(
         requireNotNull(VoiceCatalog::class.java.getResourceAsStream("/app/readly/persian/models.json")) {
             "Missing Persian weight catalog. Reinstall Readly."
@@ -262,7 +256,7 @@ object VoiceCatalog {
             sampleRes = R.raw.sample_kitten_mini,
         ),
         VoicePack(
-            id = MANA,
+            id = "tiny-ava-v2",
             displayName = "Tiny Ava",
             variant = "Mana",
             voiceName = null,
@@ -277,23 +271,6 @@ object VoiceCatalog {
             sampleRes = 0,
             lang = "fa",
             fileUrl = models.getJSONObject("tiny-ava-v2").getString("url"),
-        ),
-        // Reuses the current Mana pack. Only the three conversion graphs are private.
-        VoicePack(
-            id = MANA_DARIUSH,
-            displayName = "Mana → Dariush",
-            variant = "Dariush",
-            voiceName = null,
-            family = VoiceFamily.TINY_AVA,
-            archive = "",
-            sizeBytes = 346_790_006L,
-            sha256 = "e1d1f39702bf4ebc0ca348f627dd8d9e2719d7d737d52ea6ec44cca894e4e542",
-            topDir = MANA_DARIUSH,
-            modelFile = PREPARE,
-            speakers = listOf("Dariush"),
-            rtfNote = "Dorna Radio · Requires Mana · Slow on phone",
-            sampleRes = 0,
-            lang = "fa",
         ),
         VoicePack(
             id = "pocket-farsi-v2",
@@ -611,7 +588,6 @@ object VoiceCatalog {
      * Piper Standard omits the variant.
      */
     fun shortName(pack: VoicePack): String {
-        if (pack.id == MANA_DARIUSH) return pack.displayName
         val title = familyInfo(pack.family).title
         if (pack.id == "tiny-ava-v2" || pack.id == "pocket-v2-dariush") return "$title v2 · ${pack.variant}"
         return when (pack.family) {

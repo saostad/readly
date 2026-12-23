@@ -86,12 +86,8 @@ a download. Once installed, voices work offline.
 
 **Tiny Ava v2 · Mana** replaces Parisa for Persian on the device. Existing
 Tiny Ava selections resolve to Mana. **Pocket v2 · Dariush**
-and **Mana → Dariush** appear only with their respective private packs.
-The latter uses the radio pipeline on the phone. Mana reads the Persian text,
-then Chatterbox S3Gen converts the audio locally. Try it with a short sentence
-first. Conversion can take longer than playback. Under Persian voice tuning,
-**Mana → Dariush steps** defaults to the radio’s 10. Fewer steps are faster
-and may affect pronunciation. The normal reading speed control still applies.
+appears when the private pack is installed. Both support **Try voice** with
+your own text. The Mac radio’s voice conversion step runs separately.
 
 While reading, tap the speaker or speed, then **Change voice** to see voices
 for that text. Pause before trying another voice. The reading stays paused

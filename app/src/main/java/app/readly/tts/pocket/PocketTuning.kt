@@ -19,8 +19,6 @@ data class PocketTuning(
     val framesAfterEos: Int = 0,
     /** Sampler decode steps; 0 uses the model's own `sampler_decode_steps`. */
     val decodeSteps: Int = 0,
-    /** Euler integration steps for the local radio converter only. */
-    val dariushSteps: Int = 10,
     val sentenceFallSemitones: Float = 3f,
     val sentenceFallMs: Int = 300,
     val pitchFloorHz: Int = 100,
@@ -35,7 +33,6 @@ data class PocketTuning(
      *   first out-of-range field, with the same ranges as the reference.
      */
     fun validate() {
-        require(dariushSteps in 2..10) { "Mana → Dariush steps must be between 2 and 10" }
         require(noiseDb in 0f..15f) { "pocket.noise_db out of range (0..15)" }
         require(noiseFloorDb in -65f..-30f) { "pocket.noise_floor_db out of range (-65..-30)" }
         require(presenceDb in 0f..5f) { "pocket.presence_db out of range (0..5)" }

@@ -103,13 +103,10 @@ class VoiceModelStore(
             return removed
         }
 
-        private val mana get() = requireNotNull(VoiceCatalog.byId(VoiceCatalog.MANA))
-
         /** File-level install check, shared by [VoiceModelStore.isInstalled]. */
         internal fun isPackInstalled(base: File, pack: VoicePack): Boolean {
             val dir = File(base, pack.topDir)
             if (!File(dir, COMPLETE_MARKER).isFile) return false
-            if (pack.id == VoiceCatalog.MANA_DARIUSH && !isPackInstalled(base, mana)) return false
             if (requiredFiles(pack).any { !File(dir, it).isFile }) return false
             return pack.family == VoiceFamily.SUPERTONIC ||
                 pack.family == VoiceFamily.TINY_AVA ||
@@ -122,10 +119,7 @@ class VoiceModelStore(
             VoiceFamily.KOKORO, VoiceFamily.KITTEN ->
                 listOf(pack.modelFile, "voices.bin", "tokens.txt")
             VoiceFamily.PIPER -> listOf(pack.modelFile, "tokens.txt")
-            VoiceFamily.TINY_AVA -> if (pack.id == VoiceCatalog.MANA_DARIUSH) {
-                listOf(pack.modelFile, VoiceCatalog.STEP, VoiceCatalog.VOCODER)
-            } else listOf(pack.modelFile)
-            VoiceFamily.POCKET -> listOf(pack.modelFile)
+            VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> listOf(pack.modelFile)
             VoiceFamily.PHONON ->
                 listOf("config.json", "model.q8.gguf", "tokenizer.json") +
                     VoiceCatalog.PHONON_VOICE_FILES.map { "voices/$it.safetensors" }
@@ -144,11 +138,6 @@ class VoiceModelStore(
     /** Installed model dir (`<base>/<topDir>`); valid once [isInstalled]. */
     val modelDir: File
         get() = File(baseDir, pack.topDir)
-
-    internal val persianSource: File
-        get() = if (pack.id == VoiceCatalog.MANA_DARIUSH) {
-            File(File(baseDir, mana.topDir), mana.modelFile)
-        } else File(modelDir, pack.modelFile)
 
     /** True only if the model dir holds the marker and the family's required files. */
     fun isInstalled(): Boolean = isPackInstalled(baseDir, pack)

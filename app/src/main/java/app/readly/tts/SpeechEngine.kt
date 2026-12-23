@@ -2,12 +2,10 @@ package app.readly.tts
 
 import android.os.SystemClock
 import android.util.Log
-import app.readly.model.VoiceCatalog
 import app.readly.model.VoiceFamily
 import app.readly.model.VoiceModelStore
 import app.readly.tts.phonon.PhononEngine
 import app.readly.tts.pocket.DornaEngine
-import app.readly.tts.pocket.ManaDariush
 import app.readly.tts.pocket.PersianVoiceError
 import app.readly.tts.pocket.PocketTuning
 import com.k2fsa.sherpa.onnx.GenerationConfig
@@ -19,6 +17,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
 import java.util.Locale
 
@@ -45,15 +44,9 @@ class SpeechEngine(
     private val tts: OfflineTts?
     private val persian: DornaEngine?
     private val phonon: PhononEngine?
-    private val converter = if (pack.id == VoiceCatalog.MANA_DARIUSH) {
-        ManaDariush(store.modelDir, pocketTuning)
-    } else null
 
     init {
         if (!store.isInstalled()) {
-            if (converter != null) {
-                throw PersianVoiceError("Mana → Dariush is incomplete", "Check Mana and the private conversion files.")
-            }
             if (pack.family == VoiceFamily.POCKET || pack.family == VoiceFamily.TINY_AVA) {
                 throw PersianVoiceError("${pack.displayName} installation is incomplete", "Download the voice in Readly.")
             }
@@ -63,7 +56,7 @@ class SpeechEngine(
         when (pack.family) {
             VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> {
                 persian = try {
-                    DornaEngine(store.persianSource, pack.family == VoiceFamily.POCKET,
+                    DornaEngine(File(store.modelDir, pack.modelFile), pack.family == VoiceFamily.POCKET,
                         pocketTuning, onPrefetchError)
                 } catch (e: PersianVoiceError) {
                     throw e
@@ -131,12 +124,7 @@ class SpeechEngine(
                 "(0..${speakers.size - 1})"
         }
         if (text.isBlank()) return FloatArray(0)
-        persian?.let { engine ->
-            val radio = converter ?: return engine.synthesize(text, speed, isStopped, onChunk)
-            // Never stream Mana's intermediate audio, even to Android's system TTS callback.
-            val pcm = engine.synthesize(text, speed, isStopped, null)
-            return radio.render(pcm, isStopped, onChunk)
-        }
+        persian?.let { return it.synthesize(text, speed, isStopped, onChunk) }
         // Phonon ignores lang too (English only) and logs its own synthesize line.
         phonon?.let { return it.synthesize(text, speakerId, speed, isStopped, onChunk) }
         val sherpa = tts ?: error("no speech engine is loaded")
@@ -178,11 +166,7 @@ class SpeechEngine(
 
     override fun close() {
         phonon?.close()
-        try {
-            converter?.close()
-        } finally {
-            persian?.close()
-        }
+        persian?.close()
         tts?.release()
     }
 

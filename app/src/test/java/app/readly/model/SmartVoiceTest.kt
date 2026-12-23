@@ -34,17 +34,6 @@ class SmartVoiceTest {
     }
 
     @Test
-    fun radioIsOnlyUsedWhenExplicitlySelected() {
-        val radio = pack("mana-dariush")
-        val mana = pack("tiny-ava-v2")
-        val installed = listOf(radio, mana)
-        val rtf = mapOf(mana.id to 1.2)
-        assertEquals(SmartVoice.Choice.Use(mana), SmartVoice.pick("fa", installed, null, rtf))
-        assertEquals(mana, SmartVoice.pickForSystem("fa", installed, rtf))
-        assertEquals(SmartVoice.Choice.Use(radio), SmartVoice.pick("fa", installed, radio, rtf))
-    }
-
-    @Test
     fun pick_explicitWinsOverRanking() {
         val explicit = pack("piper-fa_IR-gyro-medium")
         val installed = listOf(pack("piper-fa_IR-amir-medium"), explicit)

@@ -36,7 +36,6 @@ object PocketTuningPrefs {
             pitchFloorHz = intValue(values, ReaderService.KEY_POCKET_PITCH_FLOOR_HZ, defaults.pitchFloorHz),
             pitchCeilingHz = intValue(values, ReaderService.KEY_POCKET_PITCH_CEILING_HZ, defaults.pitchCeilingHz),
             voicingThreshold = floatValue(values, ReaderService.KEY_POCKET_VOICING_THRESHOLD, defaults.voicingThreshold),
-            dariushSteps = intValue(values, ReaderService.KEY_DARIUSH_STEPS, defaults.dariushSteps),
             decodeSteps = intValue(values, ReaderService.KEY_POCKET_DECODE_STEPS, defaults.decodeSteps),
         )
         return try {
@@ -64,15 +63,14 @@ object PocketTuningPrefs {
         ReaderService.KEY_POCKET_PITCH_CEILING_HZ to tuning.pitchCeilingHz,
         ReaderService.KEY_POCKET_VOICING_THRESHOLD to tuning.voicingThreshold,
         ReaderService.KEY_POCKET_DECODE_STEPS to tuning.decodeSteps,
-        ReaderService.KEY_DARIUSH_STEPS to tuning.dariushSteps,
     )
 
     /**
-     * Both Persian synths use the mix. EngineManager checks conversion steps only for the radio pack.
+     * Both Persian synths use the mix. Only Pocket uses generation settings.
      */
     fun rebuildNeeded(family: VoiceFamily?, built: PocketTuning, current: PocketTuning): Boolean =
         when (family) {
-            VoiceFamily.POCKET -> built.copy(dariushSteps = current.dariushSteps) != current
+            VoiceFamily.POCKET -> built != current
             VoiceFamily.TINY_AVA -> built.noiseDb != current.noiseDb ||
                 built.noiseFloorDb != current.noiseFloorDb || built.presenceDb != current.presenceDb
             else -> false

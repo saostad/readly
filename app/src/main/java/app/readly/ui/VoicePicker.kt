@@ -133,10 +133,8 @@ class VoicePicker(
         val q = search.text.toString()
         visible = if (q.isBlank()) packs else packs.filter {
             val aliases = when (it.family) {
-                VoiceFamily.POCKET -> if (it.id == "pocket-v2-dariush") "داریوش پاکت" else "پاکت"
-                VoiceFamily.TINY_AVA -> if (it.id == VoiceCatalog.MANA_DARIUSH) {
-                    "مانا داریوش رادیو دورنا درنا Dorna Radio Tiny Ava"
-                } else "مانا آوا"
+                VoiceFamily.POCKET -> if (it.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
+                VoiceFamily.TINY_AVA -> "مانا آوا"
                 else -> ""
             }
             ReadingVoices.matches(q, "${VoiceCatalog.shortName(it)} ${it.speakers.joinToString(" ")} $aliases")
@@ -230,7 +228,6 @@ class VoicePicker(
         }
         val header = if (pack.speakers.size == 1) ReadingVoices.label(pack, 0) else VoiceCatalog.shortName(pack)
         line(header, R.style.CardTitle)
-        if (pack.id == VoiceCatalog.MANA_DARIUSH) line(pack.rtfNote)
         val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         fun action(label: String, primary: Boolean = false, click: () -> Unit): Button {
             val style = if (primary) R.style.Btn_Primary else R.style.Btn_Ghost

@@ -113,8 +113,7 @@ object SmartVoice {
         if (mainPack != null && lang in mainPack.languages() && installed.any { it.id == mainPack.id }) {
             return Choice.Use(mainPack)
         }
-        // The radio converter may take several times longer than playback. It is opt-in.
-        val supporting = installed.filter { it.id != VoiceCatalog.MANA_DARIUSH && lang in it.languages() }
+        val supporting = installed.filter { lang in it.languages() }
         if (supporting.isNotEmpty()) {
             // Skip packs measured slower than real time when a faster one exists;
             // when all are slow (or unknown), rank them all.
@@ -192,7 +191,7 @@ object SmartVoice {
         installed: List<VoicePack>,
         rtfByPack: Map<String, Double> = emptyMap(),
     ): VoicePack? =
-        installed.filter { it.id != VoiceCatalog.MANA_DARIUSH && lang in it.languages() }.sortedWith(
+        installed.filter { lang in it.languages() }.sortedWith(
             compareBy<VoicePack> { rtfByPack[it.id] ?: 0.0 }
                 .thenByDescending { rank(it) }
                 .thenBy { it.voiceName ?: it.id }
