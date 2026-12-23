@@ -72,6 +72,37 @@ class VoiceModelStoreTest {
     }
 
     @Test
+    fun privateRadioNeedsEveryStageAndNeverOffersADownload() {
+        val pack = requireNotNull(VoiceCatalog.byId("mana-dariush"))
+        val base = temp.newFolder("radio")
+        val store = VoiceModelStore(pack, base, { _, _ -> error("must not download") })
+        assertFalse(pack.downloadable)
+        assertFalse(pack.hasRecording)
+        assertEquals("Mana → Dariush", ReadingVoices.label(pack, 0))
+        assertTrue(ReadingVoices.available("fa", listOf(pack), emptySet()).isEmpty())
+        val mana = requireNotNull(VoiceCatalog.byId("tiny-ava-v2"))
+        touch(base, "${mana.topDir}/.complete")
+        touch(base, "${mana.topDir}/${mana.modelFile}")
+        assertEquals(File(base, "${mana.topDir}/${mana.modelFile}"), store.persianSource)
+        val files = listOf(".complete", "prepare.onnx", "step.onnx", "vocoder.onnx")
+        for (file in files) {
+            assertFalse(store.isInstalled())
+            touch(base, "${pack.topDir}/$file")
+        }
+        assertTrue(store.isInstalled())
+        assertEquals(listOf(pack), ReadingVoices.available("fa", listOf(pack), setOf(pack.id)))
+        assertTrue(ReadingVoices.available("en", listOf(pack), setOf(pack.id)).isEmpty())
+        for (file in files) {
+            assertTrue(File(store.modelDir, file).delete())
+            assertFalse(store.isInstalled())
+            touch(base, "${pack.topDir}/$file")
+        }
+        assertTrue(store.persianSource.delete())
+        assertFalse(store.isInstalled())
+        assertFalse(File(store.modelDir, mana.modelFile).exists())
+    }
+
+    @Test
     fun isInstalled_tinyAvaPack_needsOnlyOnnxAndMarker() {
         val tinyAva = VoiceCatalog.byId("tiny-ava-v2")!!
         val base = temp.newFolder("voices")

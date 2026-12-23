@@ -389,7 +389,13 @@ class SettingsActivity : Activity() {
             val shown: (PocketTuning) -> String,
             val updated: (PocketTuning, String) -> PocketTuning?,
         )
-        val fields = listOf(
+        val fields = buildList {
+            val radio = requireNotNull(VoiceCatalog.byId(VoiceCatalog.MANA_DARIUSH))
+            if (VoiceModelStore.isPackInstalled(File(noBackupFilesDir, "voices"), radio)) {
+                add(Field(ReaderService.KEY_DARIUSH_STEPS, R.string.dariush_steps_label, R.string.dariush_steps_help,
+                    false, { it.dariushSteps.toString() }) { t, s -> s.toIntOrNull()?.let { t.copy(dariushSteps = it) } })
+            }
+        } + listOf(
             Field(ReaderService.KEY_POCKET_NOISE_DB, R.string.pocket_noise_db_label, R.string.pocket_noise_db_help, true, { it.noiseDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(noiseDb = it) } },
             Field(ReaderService.KEY_POCKET_NOISE_FLOOR_DB, R.string.pocket_noise_floor_db_label, R.string.pocket_noise_floor_db_help, true, { it.noiseFloorDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(noiseFloorDb = it) } },
             Field(ReaderService.KEY_POCKET_PRESENCE_DB, R.string.pocket_presence_db_label, R.string.pocket_presence_db_help, true, { it.presenceDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(presenceDb = it) } },

@@ -384,7 +384,7 @@ class VoiceCatalogTest {
         assertTrue(VoiceCatalog.ALL.none { it.id == "tiny-ava" || it.modelFile == "tiny-ava-parisa.onnx" })
         assertEquals("tiny-ava-v2", VoiceCatalog.resolvePackId("tiny-ava"))
         assertEquals("tiny-ava-v2", VoiceCatalog.byId("tiny-ava")!!.id)
-        assertEquals(listOf("Mana"), VoiceCatalog.packsFor(VoiceFamily.TINY_AVA).single().speakers)
+        assertEquals(listOf("Mana"), VoiceCatalog.packsFor(VoiceFamily.TINY_AVA).single { it.downloadable }.speakers)
         assertTrue("tiny-ava" in VoiceCatalog.RETIRED_DIRS)
     }
 

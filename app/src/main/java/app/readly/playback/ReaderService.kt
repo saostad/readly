@@ -239,6 +239,7 @@ class ReaderService : MediaBrowserService() {
         const val KEY_POCKET_PITCH_CEILING_HZ = "pocketPitchCeilingHz"
         const val KEY_POCKET_VOICING_THRESHOLD = "pocketVoicingThreshold"
         const val KEY_POCKET_DECODE_STEPS = "pocketDecodeSteps"
+        const val KEY_DARIUSH_STEPS = "dariushSteps"
 
         /** True once the invalid-Pocket-tuning reader notice was shown. */
         @Volatile

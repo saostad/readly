@@ -167,10 +167,19 @@ class EngineManager(appContext: Context) {
         // loaded Pocket engine was built with, that engine is rebuilt, so a
         // settings change applies to the next reading with no restart.
         // Tiny Ava also shares the three sound settings.
+        // Release the large conversion sessions before loading or returning a different voice.
+        if (packId != VoiceCatalog.MANA_DARIUSH) {
+            engines.remove(VoiceCatalog.MANA_DARIUSH)?.let { radio ->
+                publishSnapshot()
+                radio.engine.close()
+            }
+        }
         val tuning = ReaderService.pocketTuning(app)
         engines[packId]?.let { slot ->
             val family = VoiceCatalog.byId(packId)?.family
-            if (!PocketTuningPrefs.rebuildNeeded(family, slot.engine.pocketTuning, tuning)) {
+            val built = slot.engine.pocketTuning
+            val conversionChanged = packId == VoiceCatalog.MANA_DARIUSH && built.dariushSteps != tuning.dariushSteps
+            if (!conversionChanged && !PocketTuningPrefs.rebuildNeeded(family, built, tuning)) {
                 return slot.engine
             }
             engines.remove(packId)

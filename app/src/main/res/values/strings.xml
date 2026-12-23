@@ -146,6 +146,8 @@
     <string name="pocket_noise_floor_db_help">−65 to −30, default −34. Lower if quiet words sound too soft.</string>
     <string name="pocket_presence_db_label">Speech clarity (dB)</string>
     <string name="pocket_presence_db_help">0–5, default 2.5. Set to 0 for the original tone.</string>
+    <string name="dariush_steps_label">Mana → Dariush steps</string>
+    <string name="dariush_steps_help">2–10. Radio uses 10. Lower values are faster and can change the sound.</string>
     <string name="pocket_max_tokens_label">Longest stretch (tokens)</string>
     <string name="pocket_max_tokens_help">Higher reads longer stretches in one breath. Too high and the voice may skip or repeat words. 8–50, default 50.</string>
     <string name="pocket_min_tokens_label">Shortest stretch (tokens)</string>
