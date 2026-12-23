@@ -47,16 +47,16 @@ class SpeechEngine(
 
     init {
         if (!store.isInstalled()) {
-            if (pack.family == VoiceFamily.POCKET || pack.family == VoiceFamily.TINY_AVA) {
+            if (pack.family == VoiceFamily.POCKET || pack.family == VoiceFamily.TINY_AVA || pack.family == VoiceFamily.POKKA) {
                 throw PersianVoiceError("${pack.displayName} installation is incomplete", "Download the voice in Readly.")
             }
             throw IllegalStateException("Voice model is not installed")
         }
         val startMs = SystemClock.elapsedRealtime()
         when (pack.family) {
-            VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> {
+            VoiceFamily.POKKA, VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> {
                 persian = try {
-                    DornaEngine(File(store.modelDir, pack.modelFile), pack.family == VoiceFamily.POCKET,
+                    DornaEngine(File(store.modelDir, pack.modelFile), pack.family,
                         pocketTuning, onPrefetchError)
                 } catch (e: PersianVoiceError) {
                     throw e
@@ -223,6 +223,7 @@ class SpeechEngine(
                 debug = false,
                 provider = "cpu",
             )
+            VoiceFamily.POKKA -> error("Pokka is not a sherpa-onnx voice")
             VoiceFamily.TINY_AVA -> error("Tiny Ava is not a sherpa-onnx voice")
             VoiceFamily.POCKET -> error("Pocket is not a sherpa-onnx voice")
             VoiceFamily.PHONON -> error("Phonon is not a sherpa-onnx voice")

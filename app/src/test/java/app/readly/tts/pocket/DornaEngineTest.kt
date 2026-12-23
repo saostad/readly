@@ -1,5 +1,7 @@
 package app.readly.tts.pocket
 
+import app.readly.model.VoiceFamily
+import com.sun.jna.Memory
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 import java.io.File
@@ -7,6 +9,47 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DornaEngineTest {
+    @Test fun pokkaUsesTheNativeFamilyAndStreamsEveryFrameInOrder() {
+        val handle = Pointer.createConstant(1L)
+        var closed = false
+        val api = object : DornaLibrary {
+            override fun dorna_abi() = 1
+            override fun dorna_revision() = "revision"
+            override fun dorna_open(path: String, family: Int, tuning: String, output: PointerByReference): Int {
+                assertEquals(3, family)
+                assertEquals("model.safetensors", File(path).name)
+                output.value = handle
+                return 24000
+            }
+            override fun dorna_speak(voice: Pointer, text: String, profile: String, speed: Float, prepare: Int, callback: DornaFrame): Int {
+                assertEquals(handle, voice)
+                assertEquals(0, prepare)
+                assertEquals("profile", profile)
+                Memory(4L).use { memory ->
+                    for (sample in listOf(0.25f, -0.125f)) {
+                        memory.setFloat(0L, sample)
+                        if (callback.receive(memory, 1) != 0) return 1
+                    }
+                }
+                return 0
+            }
+            override fun dorna_close(voice: Pointer): Int {
+                assertEquals(handle, voice)
+                closed = true
+                return 0
+            }
+        }
+        DornaEngine(File("model.safetensors"), VoiceFamily.POKKA, PocketTuning(), { throw it }, api,
+            { "profile" }, "revision").use { engine ->
+            val chunks = mutableListOf<Float>()
+            val pcm = engine.synthesize("سلام", 1f, { false }) { chunks.add(it.single()) }
+            assertEquals(listOf(0.25f, -0.125f), chunks)
+            assertEquals(chunks, pcm.toList())
+            assertEquals(24000, engine.sampleRate)
+        }
+        assertTrue(closed)
+    }
+
     @Test fun mismatchIdentifiesBothAbiVersionsBeforeAnyModelAccess() {
         val api = object : DornaLibrary {
             override fun dorna_abi() = 2
@@ -18,7 +61,7 @@ class DornaEngineTest {
             override fun dorna_close(voice: Pointer): Int = error("must not close")
         }
         val error = assertThrows(PersianVoiceError::class.java) {
-            DornaEngine(File("unused"), true, PocketTuning(), {}, api, { "" }, "unused")
+            DornaEngine(File("unused"), VoiceFamily.POCKET, PocketTuning(), {}, api, { "" }, "unused")
         }
         assertTrue(error.message!!, error.message!!.contains("ABI 2"))
         assertTrue(error.message!!, error.message!!.contains("expected 1"))

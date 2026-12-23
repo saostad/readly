@@ -34,6 +34,18 @@ class VoiceModelStoreTest {
     }
 
     @Test
+    fun pokkaNeedsCompleteWeightsButNoOnnxOrEspeakAssets() {
+        val pack = requireNotNull(VoiceCatalog.byId("pokka-mana")).copy(sizeBytes = 4L)
+        val base = temp.newFolder()
+        touch(base, "${pack.topDir}/.complete")
+        val weights = File(base, "${pack.topDir}/${pack.modelFile}")
+        weights.writeBytes(ByteArray(3))
+        assertFalse(VoiceModelStore.isPackInstalled(base, pack))
+        weights.writeBytes(ByteArray(4))
+        assertTrue(VoiceModelStore.isPackInstalled(base, pack))
+    }
+
+    @Test
     fun neuralDariushNeedsItsCompleteModelOnly() {
         val pack = requireNotNull(VoiceCatalog.byId("tiny-ava-v2-dariush-neural")).copy(sizeBytes = 4L)
         val base = temp.newFolder()

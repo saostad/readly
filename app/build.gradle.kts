@@ -102,6 +102,8 @@ dependencies {
     implementation(libs.annotation)
     // JNA calls Phonon's libptts_ffi.so; the AAR packages the Android natives.
     implementation(libs.jna) { artifact { type = "aar" } }
+    // Host tests exercise the same JNA callbacks as Android, using desktop natives.
+    testRuntimeOnly(libs.jna) { artifact { type = "jar" } }
     testImplementation(libs.junit)
     // Real org.json for JVM unit tests: Android's stub throws on the host JVM.
     testImplementation(libs.json)

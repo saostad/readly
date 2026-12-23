@@ -1,5 +1,6 @@
 package app.readly.tts.pocket
 
+import app.readly.model.VoiceFamily
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Pointer
@@ -39,7 +40,7 @@ private fun PocketTuning.coreJson(): String = JSONObject()
 
 internal class DornaEngine(
     model: File,
-    private val pocket: Boolean,
+    family: VoiceFamily,
     tuning: PocketTuning,
     private val onPrefetchError: (Throwable) -> Unit,
     private val api: DornaLibrary = native,
@@ -49,10 +50,17 @@ internal class DornaEngine(
     private val lifetime = ReentrantReadWriteLock()
     private var voice: Pointer? = null
     private val sequence = AtomicLong()
-    private val ahead = if (pocket) Executors.newSingleThreadExecutor() else null
+    private val ahead = if (family == VoiceFamily.POCKET) Executors.newSingleThreadExecutor() else null
     val sampleRate: Int
 
-    private val voiceName = if (pocket) "Pocket Farsi" else "Tiny Ava"
+    // Stable IDs from dorna_open. Never use the Kotlin enum ordinal.
+    private val nativeVoice = when (family) {
+        VoiceFamily.POCKET -> 1 to "Pocket Farsi"
+        VoiceFamily.TINY_AVA -> 2 to "Tiny Ava"
+        VoiceFamily.POKKA -> 3 to "Pokka · Mana"
+        else -> error("Unsupported Persian voice family")
+    }
+    private val voiceName = nativeVoice.second
 
     init {
         try {
@@ -67,7 +75,7 @@ internal class DornaEngine(
             throw PersianVoiceError("Persian engine and speech data versions differ", "Update Readly.")
         }
         val out = PointerByReference()
-        sampleRate = api.dorna_open(model.absolutePath, if (pocket) 1 else 2, tuning.coreJson(), out)
+        sampleRate = api.dorna_open(model.absolutePath, nativeVoice.first, tuning.coreJson(), out)
         if (sampleRate <= 0) throw dornaFailure(sampleRate, voiceName, "startup")
         voice = out.value ?: throw PersianVoiceError("$voiceName opened without a voice handle", "Restart Readly.")
     }

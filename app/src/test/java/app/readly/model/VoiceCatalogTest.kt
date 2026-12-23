@@ -10,6 +10,18 @@ import org.junit.Test
 
 class VoiceCatalogTest {
 
+    @Test
+    fun pokkaIsASeparatePersianDownloadWithTheSharedManaWeights() {
+        val pack = VoiceCatalog.packsFor(VoiceFamily.POKKA).single()
+        assertEquals("pokka-mana", pack.id)
+        assertEquals("model.safetensors", pack.modelFile)
+        assertEquals(setOf("fa"), pack.languages())
+        assertEquals("Pokka · Mana", VoiceCatalog.shortName(pack))
+        assertTrue(ReadingVoices.matches("پوکا", pack))
+        assertTrue(ReadingVoices.matches("Pokka", pack))
+        checkDornaModel(pack)
+    }
+
     private fun checkDornaModel(pack: VoicePack) {
         val json = javaClass.getResourceAsStream("/app/readly/persian/models.json")!!
             .bufferedReader().use { it.readText() }
@@ -90,6 +102,7 @@ class VoiceCatalogTest {
             VoiceFamily.PIPER to 1,
             VoiceFamily.SUPERTONIC to 10,
             VoiceFamily.KITTEN to 8,
+            VoiceFamily.POKKA to 1,
             VoiceFamily.TINY_AVA to 1,
             VoiceFamily.POCKET to 1,
             VoiceFamily.PHONON to 8,
@@ -149,7 +162,7 @@ class VoiceCatalogTest {
         for (family in VoiceFamily.values()) {
             assertTrue("$family has no packs", VoiceCatalog.packsFor(family).isNotEmpty())
         }
-        assertEquals(7, VoiceCatalog.FAMILIES.size)
+        assertEquals(8, VoiceCatalog.FAMILIES.size)
     }
 
     @Test

@@ -13,6 +13,7 @@ enum class VoiceFamily {
     SUPERTONIC,
     KITTEN,
     TINY_AVA,
+    POKKA,
     POCKET,
     PHONON,
 }
@@ -102,7 +103,7 @@ data class VoicePack(
             if (code == "fa_en") return setOf("fa", "en")
             return setOf(code.substringBefore("_"))
         }
-        if (family == VoiceFamily.TINY_AVA) return setOf("fa")
+        if (family == VoiceFamily.TINY_AVA || family == VoiceFamily.POKKA) return setOf("fa")
         if (family == VoiceFamily.POCKET) return setOf("fa")
         if (family == VoiceFamily.PHONON) return setOf("en")
         if (id == "supertonic-3") return VoiceCatalog.SUPERTONIC3_LANGS
@@ -290,6 +291,23 @@ object VoiceCatalog {
             sampleRes = 0,
             lang = "fa",
             fileUrl = models.getJSONObject("tiny-ava-v2").getString("url"),
+        ),
+        VoicePack(
+            id = "pokka-mana",
+            displayName = "Pokka",
+            variant = "Mana",
+            voiceName = null,
+            family = VoiceFamily.POKKA,
+            archive = "",
+            sizeBytes = models.getJSONObject("pokka-mana").getLong("size"),
+            sha256 = models.getJSONObject("pokka-mana").getString("sha256"),
+            topDir = modelDir("pokka-mana"),
+            modelFile = "model.safetensors",
+            speakers = listOf("Mana"),
+            rtfNote = "Persian · Mana",
+            sampleRes = 0,
+            lang = "fa",
+            fileUrl = models.getJSONObject("pokka-mana").getString("url"),
         ),
         VoicePack(
             id = "tiny-ava-v2-dariush-neural",
@@ -523,6 +541,7 @@ object VoiceCatalog {
             VoiceFamilyInfo(VoiceFamily.KOKORO, "Kokoro", "Most natural · 11 voices"),
             VoiceFamilyInfo(VoiceFamily.PIPER, "Piper", piperTagline()),
             VoiceFamilyInfo(VoiceFamily.KITTEN, "Kitten", "Compact · 8 voices"),
+            VoiceFamilyInfo(VoiceFamily.POKKA, "Pokka", "Persian · Mana"),
             VoiceFamilyInfo(VoiceFamily.TINY_AVA, "Tiny Ava", "Fast, lightweight Persian"),
             VoiceFamilyInfo(VoiceFamily.POCKET, "Pocket", "Natural Persian"),
             VoiceFamilyInfo(VoiceFamily.PHONON, "Phonon", "Natural English, experimental · 8 voices"),
@@ -635,6 +654,7 @@ object VoiceCatalog {
         val title = familyInfo(pack.family).title
         if (pack.family == VoiceFamily.TINY_AVA || pack.id == "pocket-v2-dariush") return "$title v2 · ${pack.variant}"
         return when (pack.family) {
+            VoiceFamily.POKKA -> "$title · ${pack.variant}"
             VoiceFamily.SUPERTONIC, VoiceFamily.KITTEN, VoiceFamily.TINY_AVA, VoiceFamily.POCKET, VoiceFamily.PHONON ->
                 "$title ${pack.variant}"
             VoiceFamily.KOKORO -> "$title (${pack.variant})"

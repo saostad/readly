@@ -111,11 +111,12 @@ class VoiceModelStore(
                 val shared = VoiceCatalog.byId(id) ?: return false
                 if (shared.basePackId != null || !isPackInstalled(base, shared)) return false
             }
-            if (pack.family == VoiceFamily.TINY_AVA && !pack.downloadable &&
+            if ((pack.family == VoiceFamily.POKKA || (pack.family == VoiceFamily.TINY_AVA && !pack.downloadable)) &&
                 File(dir, pack.modelFile).length() != pack.sizeBytes
             ) return false
             if (requiredFiles(pack).any { !File(dir, it).isFile }) return false
             return pack.family == VoiceFamily.SUPERTONIC ||
+                pack.family == VoiceFamily.POKKA ||
                 pack.family == VoiceFamily.TINY_AVA ||
                 pack.family == VoiceFamily.POCKET ||
                 pack.family == VoiceFamily.PHONON ||
@@ -126,7 +127,7 @@ class VoiceModelStore(
             VoiceFamily.KOKORO, VoiceFamily.KITTEN ->
                 listOf(pack.modelFile, "voices.bin", "tokens.txt")
             VoiceFamily.PIPER -> listOf(pack.modelFile, "tokens.txt")
-            VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> listOf(pack.modelFile)
+            VoiceFamily.POKKA, VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> listOf(pack.modelFile)
             VoiceFamily.PHONON ->
                 listOf("config.json", "model.q8.gguf", "tokenizer.json") +
                     VoiceCatalog.PHONON_VOICE_FILES.map { "voices/$it.safetensors" }

@@ -35,6 +35,7 @@ object ReadingVoices {
     fun matches(query: String, pack: VoicePack): Boolean {
         val aliases = when (pack.family) {
             VoiceFamily.POCKET -> if (pack.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
+            VoiceFamily.POKKA -> "مانا پوکا پوکّا"
             VoiceFamily.TINY_AVA -> when (pack.id) {
                 "tiny-ava-v2-dariush-neural" -> "داریوش عصبی نورال آوا"
                 "tiny-ava-v2-dariush" -> "داریوش سریع آوا"
