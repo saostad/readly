@@ -34,6 +34,21 @@ class VoiceModelStoreTest {
     }
 
     @Test
+    fun neuralDariushNeedsItsCompleteModelOnly() {
+        val pack = requireNotNull(VoiceCatalog.byId("tiny-ava-v2-dariush-neural")).copy(sizeBytes = 4L)
+        val base = temp.newFolder()
+        val dir = File(base, pack.topDir)
+        assertTrue(dir.mkdir())
+        val weights = File(dir, pack.modelFile)
+        weights.writeBytes(ByteArray(4))
+        assertFalse(VoiceModelStore.isPackInstalled(base, pack))
+        touch(base, "${pack.topDir}/.complete")
+        assertTrue(VoiceModelStore.isPackInstalled(base, pack))
+        weights.writeBytes(ByteArray(3))
+        assertFalse(VoiceModelStore.isPackInstalled(base, pack))
+    }
+
+    @Test
     fun localProfilesNeedTheSharedModelAndACompleteProfile() {
         val base = temp.newFolder()
         val profile = VoiceCatalog.byId("tiny-ava-v2-dariush")!!

@@ -291,6 +291,22 @@ object VoiceCatalog {
             lang = "fa",
             fileUrl = models.getJSONObject("tiny-ava-v2").getString("url"),
         ),
+        VoicePack(
+            id = "tiny-ava-v2-dariush-neural",
+            displayName = "Tiny Ava",
+            variant = "Dariush · Neural",
+            voiceName = null,
+            family = VoiceFamily.TINY_AVA,
+            archive = "",
+            sizeBytes = 68_753_308L,
+            sha256 = "6b771396867debd8503d12589195f5e883d49049c4b31950f4d1a3df614ea36a",
+            topDir = "tiny-ava-v2-dariush-neural",
+            modelFile = "dariush-neural.onnx",
+            speakers = listOf("Dariush · Neural"),
+            rtfNote = "Local Persian voice",
+            sampleRes = 0,
+            lang = "fa",
+        ),
         avaProfile(
             "dariush", "Dariush · Fast", 137_825L,
             "8e6745f67554586328b8dc3de3b1d0797e1161ac2442cdb3fdef7c9a476e9aad",
@@ -576,9 +592,9 @@ object VoiceCatalog {
     /** Any segment's [label], with a check mark when it holds the voice in use. */
     fun markInUse(label: String, inUse: Boolean): String = if (inUse) "✓ $label" else label
 
-    /** Family-card segment: `"v2 · 85 MB"`, `"Full · 320 MB"`. */
+    /** A two-part voice label already uses the second slot for its variant. */
     fun segmentLabel(variant: String, sizeMb: Int): String =
-        if (sizeMb == 0) variant else "$variant · $sizeMb MB"
+        if (sizeMb == 0 || '·' in variant) variant else "$variant · $sizeMb MB"
 
     /** Piper Size segment: `"Full · 67 MB"` or `"Compact · 21 MB"`. */
     fun sizeLabel(compact: Boolean, sizeMb: Int): String =

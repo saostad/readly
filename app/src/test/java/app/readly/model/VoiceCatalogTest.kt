@@ -386,7 +386,7 @@ class VoiceCatalogTest {
         assertEquals("tiny-ava-v2", VoiceCatalog.byId("tiny-ava")!!.id)
         val ava = VoiceCatalog.packsFor(VoiceFamily.TINY_AVA)
         assertEquals(listOf("Mana"), ava.single { it.downloadable }.speakers)
-        val profiles = ava.filterNot { it.downloadable }
+        val profiles = ava.filter { it.basePackId != null }
         assertEquals(setOf("Parisa", "Dariush · Fast"), profiles.map { it.variant }.toSet())
         assertTrue(ReadingVoices.available("fa", profiles, emptySet()).isEmpty())
         for (profile in profiles) {
@@ -396,6 +396,28 @@ class VoiceCatalogTest {
             assertFalse(VoiceCatalog.segmentLabel(profile.variant, profile.sizeMb).contains("0 MB"))
         }
         assertTrue("tiny-ava" in VoiceCatalog.RETIRED_DIRS)
+    }
+
+    @Test
+    fun neuralDariushIsAPrivateStandalonePersianChoice() {
+        val neural = requireNotNull(VoiceCatalog.byId("tiny-ava-v2-dariush-neural"))
+        val fast = requireNotNull(VoiceCatalog.byId("tiny-ava-v2-dariush"))
+        assertEquals(VoiceFamily.TINY_AVA, neural.family)
+        assertEquals(null, neural.basePackId)
+        assertEquals("dariush-neural.onnx", neural.modelFile)
+        assertEquals(69, neural.sizeMb)
+        assertEquals("Dariush · Neural", VoiceCatalog.segmentLabel(neural.variant, neural.sizeMb))
+        assertFalse(neural.downloadable)
+        assertFalse(neural.hasRecording)
+        assertEquals("Tiny Ava v2 · Dariush · Neural", ReadingVoices.label(neural, 0))
+        val catalog = listOf(fast, neural)
+        val installed = catalog.map { it.id }.toSet()
+        assertTrue(ReadingVoices.available("fa", catalog, emptySet()).isEmpty())
+        assertTrue(ReadingVoices.available("en", catalog, installed).isEmpty())
+        assertEquals(catalog, ReadingVoices.available("fa", catalog, installed))
+        assertEquals(neural, ReadingVoices.assigned("fa", neural.id, catalog))
+        assertEquals(SmartVoice.rank(fast), SmartVoice.rank(neural))
+        assertEquals(SmartVoice.Choice.Use(neural), SmartVoice.pick("fa", catalog, neural, emptyMap(), true))
     }
 
     @Test
