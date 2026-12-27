@@ -89,6 +89,10 @@ Tiny Ava selections resolve to Mana. **Pocket v2 · Dariush**
 appears when the private pack is installed. Both support **Try voice** with
 your own text. The Mac radio’s voice conversion step runs separately.
 
+**Pokka · Ravi** (راوی) uses the Pokka · Mana download. A private Ravi
+pack adds the speaker and its Persian pronunciation model. Readly lists
+it once both are installed. The two speakers share one copy of the weights.
+
 While reading, tap the speaker or speed, then **Change voice** to see voices
 for that text. Pause before trying another voice. The reading stays paused
 until you resume.

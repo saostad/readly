@@ -46,6 +46,26 @@ class VoiceModelStoreTest {
     }
 
     @Test
+    fun raviNeedsACompleteLocalPackAndTheOriginalPokkaDownload() {
+        val base = temp.newFolder()
+        val profile = requireNotNull(VoiceCatalog.byId("pokka-ravi")).copy(sizeBytes = 4L)
+        val shared = requireNotNull(VoiceCatalog.byId(requireNotNull(profile.basePackId)))
+        touch(base, "${profile.topDir}/.complete")
+        val voice = File(base, "${profile.topDir}/${profile.modelFile}")
+        voice.writeBytes(ByteArray(4))
+        assertFalse(VoiceModelStore.isPackInstalled(base, profile))
+        touch(base, "${shared.topDir}/.complete")
+        // Allocate a sparse stub so the production base-pack size check runs unchanged.
+        java.io.RandomAccessFile(File(base, "${shared.topDir}/${shared.modelFile}"), "rw").use {
+            it.setLength(shared.sizeBytes)
+        }
+        assertTrue(VoiceModelStore.isPackInstalled(base, profile))
+        voice.writeBytes(byteArrayOf(1))
+        assertFalse(VoiceModelStore.isPackInstalled(base, profile))
+        assertTrue(VoiceModelStore.isPackInstalled(base, shared))
+    }
+
+    @Test
     fun neuralDariushNeedsItsCompleteModelOnly() {
         val pack = requireNotNull(VoiceCatalog.byId("tiny-ava-v2-dariush-neural")).copy(sizeBytes = 4L)
         val base = temp.newFolder()

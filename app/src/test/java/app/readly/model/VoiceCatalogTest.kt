@@ -12,7 +12,7 @@ class VoiceCatalogTest {
 
     @Test
     fun pokkaIsASeparatePersianDownloadWithTheSharedManaWeights() {
-        val pack = VoiceCatalog.packsFor(VoiceFamily.POKKA).single()
+        val pack = VoiceCatalog.packsFor(VoiceFamily.POKKA).single { it.downloadable }
         assertEquals("pokka-mana", pack.id)
         assertEquals("model.safetensors", pack.modelFile)
         assertEquals(setOf("fa"), pack.languages())
@@ -20,6 +20,26 @@ class VoiceCatalogTest {
         assertTrue(ReadingVoices.matches("پوکا", pack))
         assertTrue(ReadingVoices.matches("Pokka", pack))
         checkDornaModel(pack)
+    }
+
+    @Test
+    fun raviRequiresLocalInstallationAndDoesNotChangeTheDownload() {
+        val packs = VoiceCatalog.packsFor(VoiceFamily.POKKA)
+        val ravi = packs.single { it.id == "pokka-ravi" }
+        val mana = packs.single { it.downloadable }
+        assertEquals("ravi.pokka", ravi.modelFile)
+        assertEquals(mana.id, ravi.basePackId)
+        assertFalse(ravi.downloadable)
+        assertFalse(ravi.hasRecording)
+        assertEquals("Pokka · Ravi", ReadingVoices.label(ravi, 0))
+        assertTrue(ReadingVoices.matches("پوکا راوی", ravi))
+        assertFalse(ReadingVoices.matches("مانا", ravi))
+        assertEquals(listOf(mana), ReadingVoices.available("fa", packs, emptySet()))
+        val all = packs.map { it.id }.toSet()
+        assertTrue(ravi in ReadingVoices.available("fa", packs, all))
+        assertEquals(ravi, ReadingVoices.assigned("fa", ravi.id, packs))
+        assertTrue(ReadingVoices.available("en", packs, all).isEmpty())
+        assertEquals(SmartVoice.rank(mana), SmartVoice.rank(ravi))
     }
 
     private fun checkDornaModel(pack: VoicePack) {

@@ -38,7 +38,7 @@ object SmartVoice {
         if (pack.family == VoiceFamily.TINY_AVA) return 12
         when (pack.id) {
             "pocket-farsi-v2", "pocket-v2-dariush" -> return 11
-            "pokka-mana" -> return 10
+            "pokka-mana", "pokka-ravi" -> return 10
             "kokoro-en" -> return 9
             "supertonic-3" -> return 8
             "kokoro-en-compact" -> return 7

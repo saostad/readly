@@ -57,7 +57,7 @@ internal class DornaEngine(
     private val nativeVoice = when (family) {
         VoiceFamily.POCKET -> 1 to "Pocket Farsi"
         VoiceFamily.TINY_AVA -> 2 to "Tiny Ava"
-        VoiceFamily.POKKA -> 3 to "Pokka · Mana"
+        VoiceFamily.POKKA -> 3 to if (model.name == "ravi.pokka") "Pokka · Ravi" else "Pokka · Mana"
         else -> error("Unsupported Persian voice family")
     }
     private val voiceName = nativeVoice.second

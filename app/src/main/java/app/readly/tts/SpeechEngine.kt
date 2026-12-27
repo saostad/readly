@@ -48,6 +48,9 @@ class SpeechEngine(
     init {
         if (!store.isInstalled()) {
             if (pack.family == VoiceFamily.POCKET || pack.family == VoiceFamily.TINY_AVA || pack.family == VoiceFamily.POKKA) {
+                if (pack.id == "pokka-ravi") {
+                    throw PersianVoiceError("Pokka · Ravi is incomplete", "Install the local Ravi pack and keep Pokka · Mana downloaded.")
+                }
                 throw PersianVoiceError("${pack.displayName} installation is incomplete", "Download the voice in Readly.")
             }
             throw IllegalStateException("Voice model is not installed")
