@@ -78,6 +78,23 @@ class PocketTuningPrefsTest {
     }
 
     @Test
+    fun raviSettingsRoundTripAndRefreshOnlyItsReader() {
+        val initial = PocketTuning()
+        val updated = initial.copy(ravi = RaviTuning(
+            advicePauseMs = 480, pitchHz = 171, pitchMs = 777, periodicity = 49,
+            voiced = 35, attempts = 2, msPerChar = 206,
+        ))
+        val prefs = PocketTuningPrefs.values(updated)
+        assertEquals(updated, PocketTuningPrefs.load(prefs).tuning)
+        assertTrue(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, updated, "pokka-ravi"))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, updated, "pokka-mana"))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POCKET, initial, updated))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.TINY_AVA, initial, updated))
+        val invalid = PocketTuningPrefs.load(prefs + (ReaderService.KEY_RAVI_ATTEMPTS to 0))
+        assertTrue(invalid.invalidReason!!.contains("ravi_attempts"))
+    }
+
+    @Test
     fun onlyAPocketVoiceIsRebuiltForNewTuning() {
         val built = PocketTuning()
         val changed = PocketTuning(maxTokens = 30)

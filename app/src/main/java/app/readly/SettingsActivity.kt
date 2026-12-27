@@ -389,6 +389,49 @@ class SettingsActivity : Activity() {
             val shown: (PocketTuning) -> String,
             val updated: (PocketTuning, String) -> PocketTuning?,
         )
+        val raviBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        box.addView(Button(this, null, 0, R.style.Btn_Ghost).apply {
+            setText(R.string.ravi_expand)
+            setOnClickListener {
+                val expand = raviBox.visibility != View.VISIBLE
+                raviBox.visibility = if (expand) View.VISIBLE else View.GONE
+                setText(if (expand) R.string.ravi_collapse else R.string.ravi_expand)
+            }
+        })
+        box.addView(raviBox)
+        val raviFields = listOf(
+            Field(ReaderService.KEY_RAVI_ADVICE_PAUSE_MS, R.string.ravi_advice_pause_ms_label, R.string.ravi_advice_pause_ms_help,
+                false, { it.ravi.advicePauseMs.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(advicePauseMs = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_PITCH_HZ, R.string.ravi_pitch_hz_label, R.string.ravi_pitch_hz_help,
+                false, { it.ravi.pitchHz.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(pitchHz = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_PITCH_MS, R.string.ravi_pitch_ms_label, R.string.ravi_pitch_ms_help,
+                false, { it.ravi.pitchMs.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(pitchMs = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_PERIODICITY, R.string.ravi_periodicity_label, R.string.ravi_periodicity_help,
+                false, { it.ravi.periodicity.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(periodicity = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_VOICED, R.string.ravi_voiced_label, R.string.ravi_voiced_help,
+                false, { it.ravi.voiced.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(voiced = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_ATTEMPTS, R.string.ravi_attempts_label, R.string.ravi_attempts_help,
+                false, { it.ravi.attempts.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(attempts = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_MS_PER_CHAR, R.string.ravi_ms_per_char_label, R.string.ravi_ms_per_char_help,
+                false, { it.ravi.msPerChar.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(msPerChar = it)) }
+            },
+        )
         val fields = listOf(
             Field(ReaderService.KEY_POCKET_NOISE_DB, R.string.pocket_noise_db_label, R.string.pocket_noise_db_help, true, { it.noiseDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(noiseDb = it) } },
             Field(ReaderService.KEY_POCKET_NOISE_FLOOR_DB, R.string.pocket_noise_floor_db_label, R.string.pocket_noise_floor_db_help, true, { it.noiseFloorDb.toString() }) { t, s -> s.toFloatOrNull()?.let { t.copy(noiseFloorDb = it) } },
@@ -416,8 +459,9 @@ class SettingsActivity : Activity() {
             errors.forEach { it.visibility = View.GONE }
             filling = false
         }
-        for (f in fields) {
-            box.addView(
+        for (f in raviFields + fields) {
+            val parentBox = if (f in raviFields) raviBox else box
+            parentBox.addView(
                 TextView(this, null, 0, R.style.Body).apply {
                     setText(f.labelRes)
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -465,9 +509,9 @@ class SettingsActivity : Activity() {
                     }
                 })
             }
-            box.addView(edit)
-            box.addView(TextView(this, null, 0, R.style.Small).apply { setText(f.helpRes) })
-            box.addView(err)
+            parentBox.addView(edit)
+            parentBox.addView(TextView(this, null, 0, R.style.Small).apply { setText(f.helpRes) })
+            parentBox.addView(err)
             editors += f to edit
             errors += err
         }

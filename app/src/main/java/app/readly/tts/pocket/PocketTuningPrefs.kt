@@ -22,6 +22,15 @@ object PocketTuningPrefs {
     fun load(values: Map<String, Any?>): PocketTuningLoad {
         val defaults = PocketTuning()
         val candidate = PocketTuning(
+            ravi = RaviTuning(
+                advicePauseMs = intValue(values, ReaderService.KEY_RAVI_ADVICE_PAUSE_MS, defaults.ravi.advicePauseMs),
+                pitchHz = intValue(values, ReaderService.KEY_RAVI_PITCH_HZ, defaults.ravi.pitchHz),
+                pitchMs = intValue(values, ReaderService.KEY_RAVI_PITCH_MS, defaults.ravi.pitchMs),
+                periodicity = intValue(values, ReaderService.KEY_RAVI_PERIODICITY, defaults.ravi.periodicity),
+                voiced = intValue(values, ReaderService.KEY_RAVI_VOICED, defaults.ravi.voiced),
+                attempts = intValue(values, ReaderService.KEY_RAVI_ATTEMPTS, defaults.ravi.attempts),
+                msPerChar = intValue(values, ReaderService.KEY_RAVI_MS_PER_CHAR, defaults.ravi.msPerChar),
+            ),
             noiseDb = floatValue(values, ReaderService.KEY_POCKET_NOISE_DB, defaults.noiseDb),
             noiseFloorDb = floatValue(values, ReaderService.KEY_POCKET_NOISE_FLOOR_DB, defaults.noiseFloorDb),
             presenceDb = floatValue(values, ReaderService.KEY_POCKET_PRESENCE_DB, defaults.presenceDb),
@@ -48,6 +57,13 @@ object PocketTuningPrefs {
 
     /** Every stored value for [tuning], keyed for `SharedPreferences`. */
     fun values(tuning: PocketTuning): Map<String, Any> = mapOf(
+        ReaderService.KEY_RAVI_ADVICE_PAUSE_MS to tuning.ravi.advicePauseMs,
+        ReaderService.KEY_RAVI_PITCH_HZ to tuning.ravi.pitchHz,
+        ReaderService.KEY_RAVI_PITCH_MS to tuning.ravi.pitchMs,
+        ReaderService.KEY_RAVI_PERIODICITY to tuning.ravi.periodicity,
+        ReaderService.KEY_RAVI_VOICED to tuning.ravi.voiced,
+        ReaderService.KEY_RAVI_ATTEMPTS to tuning.ravi.attempts,
+        ReaderService.KEY_RAVI_MS_PER_CHAR to tuning.ravi.msPerChar,
         ReaderService.KEY_POCKET_NOISE_DB to tuning.noiseDb,
         ReaderService.KEY_POCKET_NOISE_FLOOR_DB to tuning.noiseFloorDb,
         ReaderService.KEY_POCKET_PRESENCE_DB to tuning.presenceDb,
@@ -65,16 +81,19 @@ object PocketTuningPrefs {
         ReaderService.KEY_POCKET_DECODE_STEPS to tuning.decodeSteps,
     )
 
-    /**
-     * Both Persian synths use the mix. Only Pocket uses generation settings.
-     */
-    fun rebuildNeeded(family: VoiceFamily?, built: PocketTuning, current: PocketTuning): Boolean =
-        when (family) {
-            VoiceFamily.POCKET -> built != current
-            VoiceFamily.TINY_AVA -> built.noiseDb != current.noiseDb ||
-                built.noiseFloorDb != current.noiseFloorDb || built.presenceDb != current.presenceDb
+    /** Apply a tuning change on the next load without evicting unaffected voices. */
+    fun rebuildNeeded(
+        family: VoiceFamily?, built: PocketTuning, current: PocketTuning, packId: String? = null,
+    ): Boolean {
+        val mixChanged = built.noiseDb != current.noiseDb ||
+            built.noiseFloorDb != current.noiseFloorDb || built.presenceDb != current.presenceDb
+        return when (family) {
+            VoiceFamily.POCKET -> built.copy(ravi = current.ravi) != current
+            VoiceFamily.TINY_AVA -> mixChanged
+            VoiceFamily.POKKA -> packId == "pokka-ravi" && (built.ravi != current.ravi || mixChanged)
             else -> false
         }
+    }
 
     private fun intValue(values: Map<String, Any?>, key: String, default: Int): Int =
         (values[key] as? Number)?.toInt() ?: default

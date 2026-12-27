@@ -238,6 +238,13 @@ class ReaderService : MediaBrowserService() {
         const val KEY_POCKET_PITCH_FLOOR_HZ = "pocketPitchFloorHz"
         const val KEY_POCKET_PITCH_CEILING_HZ = "pocketPitchCeilingHz"
         const val KEY_POCKET_VOICING_THRESHOLD = "pocketVoicingThreshold"
+        const val KEY_RAVI_ADVICE_PAUSE_MS = "raviAdvicePauseMs"
+        const val KEY_RAVI_PITCH_HZ = "raviPitchHz"
+        const val KEY_RAVI_PITCH_MS = "raviPitchMs"
+        const val KEY_RAVI_PERIODICITY = "raviPeriodicity"
+        const val KEY_RAVI_VOICED = "raviVoiced"
+        const val KEY_RAVI_ATTEMPTS = "raviAttempts"
+        const val KEY_RAVI_MS_PER_CHAR = "raviMsPerChar"
         const val KEY_POCKET_DECODE_STEPS = "pocketDecodeSteps"
 
         /** True once the invalid-Pocket-tuning reader notice was shown. */

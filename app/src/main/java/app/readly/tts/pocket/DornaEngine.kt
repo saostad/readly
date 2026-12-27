@@ -29,6 +29,13 @@ internal interface DornaLibrary : Library {
 }
 
 private fun PocketTuning.coreJson(): String = JSONObject()
+    .put("ravi_advice_pause_ms", ravi.advicePauseMs)
+    .put("ravi_pitch_hz", ravi.pitchHz)
+    .put("ravi_pitch_ms", ravi.pitchMs)
+    .put("ravi_periodicity", ravi.periodicity)
+    .put("ravi_voiced", ravi.voiced)
+    .put("ravi_attempts", ravi.attempts)
+    .put("ravi_ms_per_char", ravi.msPerChar)
     .put("max_tokens", maxTokens).put("min_tokens", minTokens)
     .put("g2p_window_chars", g2pWindowChars).put("temperature", temperature.toDouble())
     .put("eos_threshold", eosThreshold.toDouble()).put("frames_after_eos", framesAfterEos)

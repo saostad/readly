@@ -27,12 +27,14 @@ data class PocketTuning(
     val presenceDb: Float = 2.5f,
     val noiseFloorDb: Float = -34f,
     val noiseDb: Float = 8f,
+    val ravi: RaviTuning = RaviTuning(),
 ) {
     /**
      * @throws IllegalArgumentException naming the `pocket.*` key of the
      *   first out-of-range field, with the same ranges as the reference.
      */
     fun validate() {
+        ravi.validate()
         require(noiseDb in 0f..15f) { "pocket.noise_db out of range (0..15)" }
         require(noiseFloorDb in -65f..-30f) { "pocket.noise_floor_db out of range (-65..-30)" }
         require(presenceDb in 0f..5f) { "pocket.presence_db out of range (0..5)" }
@@ -54,6 +56,27 @@ data class PocketTuning(
         require(g2pWindowChars in 40..1000) {
             "pocket.g2p_window_chars must be between 40 and 1000"
         }
+    }
+}
+
+/** Ravi shares the same validation ranges and defaults with Smart Voices. */
+data class RaviTuning(
+    val advicePauseMs: Int = 360,
+    val pitchHz: Int = 180,
+    val pitchMs: Int = 800,
+    val periodicity: Int = 55,
+    val voiced: Int = 32,
+    val attempts: Int = 3,
+    val msPerChar: Int = 215,
+) {
+    fun validate() {
+        require(advicePauseMs in 100..700) { "pocket.ravi_advice_pause_ms must be between 100 and 700" }
+        require(pitchHz in 110..320) { "pocket.ravi_pitch_hz must be between 110 and 320" }
+        require(pitchMs in 300..3000) { "pocket.ravi_pitch_ms must be between 300 and 3000" }
+        require(periodicity in 20..85) { "pocket.ravi_periodicity must be between 20 and 85" }
+        require(voiced in 10..90) { "pocket.ravi_voiced must be between 10 and 90" }
+        require(attempts in 1..3) { "pocket.ravi_attempts must be between 1 and 3" }
+        require(msPerChar in 100..600) { "pocket.ravi_ms_per_char must be between 100 and 600" }
     }
 }
 

@@ -17,6 +17,10 @@ class DornaEngineTest {
             override fun dorna_revision() = "revision"
             override fun dorna_open(path: String, family: Int, tuning: String, output: PointerByReference): Int {
                 assertEquals(3, family)
+                val options = org.json.JSONObject(tuning)
+                assertEquals(360, options.getInt("ravi_advice_pause_ms"))
+                assertEquals(180, options.getInt("ravi_pitch_hz"))
+                assertEquals(3, options.getInt("ravi_attempts"))
                 assertEquals("model.safetensors", File(path).name)
                 output.value = handle
                 return 24000

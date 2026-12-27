@@ -170,7 +170,7 @@ class EngineManager(appContext: Context) {
         val tuning = ReaderService.pocketTuning(app)
         engines[packId]?.let { slot ->
             val family = VoiceCatalog.byId(packId)?.family
-            if (!PocketTuningPrefs.rebuildNeeded(family, slot.engine.pocketTuning, tuning)) {
+            if (!PocketTuningPrefs.rebuildNeeded(family, slot.engine.pocketTuning, tuning, packId)) {
                 return slot.engine
             }
             engines.remove(packId)

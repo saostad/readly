@@ -138,6 +138,22 @@
     <string name="pronunciation_degraded_notice">Some text is read as written: a pronunciation rule couldn\'t run on it.</string>
     <string name="persian_approximate_notice">Some English words were read with an approximate Persian pronunciation.</string>
     <string name="persian_skipped_notice">Some text was skipped: the Persian voice can only read Persian and English letters.</string>
+    <string name="ravi_expand">Pokka · Ravi tuning</string>
+    <string name="ravi_collapse">Hide Ravi tuning</string>
+    <string name="ravi_advice_pause_ms_label" formatted="false">Pause after warnings (ms)</string>
+    <string name="ravi_advice_pause_ms_help">Keep advice separate from the warning. 100–700, default 360.</string>
+    <string name="ravi_pitch_hz_label" formatted="false">Sustained pitch limit (Hz)</string>
+    <string name="ravi_pitch_hz_help">Reject a reading that stays above this pitch. 110–320, default 180.</string>
+    <string name="ravi_pitch_ms_label" formatted="false">Pitch window (ms)</string>
+    <string name="ravi_pitch_ms_help">Longer windows allow more brief emphasis. 300–3000, default 800.</string>
+    <string name="ravi_periodicity_label" formatted="false">Pitch confidence (%)</string>
+    <string name="ravi_periodicity_help">Minimum periodicity for a voiced frame. 20–85, default 55.</string>
+    <string name="ravi_voiced_label" formatted="false">Voiced share (%)</string>
+    <string name="ravi_voiced_help">Minimum share of speech in each pitch window. 10–90, default 32.</string>
+    <string name="ravi_attempts_label" formatted="false">Maximum takes</string>
+    <string name="ravi_attempts_help">Discarded takes stay out of playback. 1–3, default 3.</string>
+    <string name="ravi_ms_per_char_label" formatted="false">Time per character (ms)</string>
+    <string name="ravi_ms_per_char_help">Reject unexpectedly long speech. The voice also has a buffer allowance. 100–600, default 215.</string>
     <string name="pocket_tuning_invalid_notice">Persian voice settings were invalid and the defaults were used.</string>
     <string name="pocket_advanced_title">Persian voice (advanced)</string>
     <string name="pocket_noise_db_label">Noise reduction (dB)</string>

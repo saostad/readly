@@ -92,6 +92,10 @@ your own text. The Mac radio’s voice conversion step runs separately.
 **Pokka · Ravi** (راوی) uses the Pokka · Mana download. A private Ravi
 pack adds the speaker and its Persian pronunciation model. Readly lists
 it once both are installed. The two speakers share one copy of the weights.
+Use **Settings → Persian voice tuning → Pokka · Ravi tuning** to adjust
+the warning pause and the pitch and length checks. Ravi reviews a sentence
+before playing it, so playback can take longer to start. The checks run
+on the device and leave the displayed text unchanged.
 
 While reading, tap the speaker or speed, then **Change voice** to see voices
 for that text. Pause before trying another voice. The reading stays paused
