@@ -9,6 +9,24 @@ import org.junit.Test
 class LatinFaTest {
 
     @Test
+    fun handlesDomainAndFinancialNotation() {
+        val cases = mapOf(
+            "نرخ Prime و HELOC" to "نرخ پِرایم و هیلاک",
+            "J&F / Home Equity Loan" to "جی اَند اف یا هوم اِکوئیتی لُون",
+            "کد XAU، Q1" to "کد ایکس اِی یو، کیو وان",
+            "@goldmarket_llc" to "اَت گُلد مارکت آندرلاین اِل اِل سی",
+            "tools/demo-studio" to "تولز اِسلَش دِمو دَش استودیو",
+            "Gold/Equity" to "گُلد یا اِکوئیتی",
+        )
+        for ((source, expected) in cases) {
+            val result = LatinFa.persianize(source)
+            assertEquals(source, expected, result.text)
+            assertTrue(result.approximated.isEmpty())
+            assertEquals(expected, LatinFa.persianize(expected).text)
+        }
+    }
+
+    @Test
     fun spellingRulesOnly() {
         val cases = listOf(
             "chat" to "چت",
@@ -134,6 +152,6 @@ class LatinFaTest {
         }
         assertEquals("word list keys are not sorted", keys.sorted(), keys)
         assertEquals("word list has duplicate keys", keys.distinct().size, keys.size)
-        assertTrue("word list should have about 300 entries, has ${keys.size}", keys.size in 250..400)
+        assertTrue("word list lost entries, has ${keys.size}", keys.size >= 450)
     }
 }

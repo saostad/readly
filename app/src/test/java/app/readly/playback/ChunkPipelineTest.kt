@@ -1,6 +1,7 @@
 package app.readly.playback
 
 import app.readly.text.Chunk
+import app.readly.tts.pocket.dornaFailure
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -63,6 +64,49 @@ class ChunkPipelineTest {
             assertTrue(message, System.currentTimeMillis() < deadline)
             Thread.sleep(10)
         }
+    }
+
+    @Test
+    fun exhaustedRaviTakeDoesNotFlushEarlierAudioOrLoseTheNextSentence() {
+        val sink = FakeSink()
+        val rejected = mutableListOf<Int>()
+        val finished = CountDownLatch(1)
+        val pipeline = ChunkPipeline(
+            chunks = chunks(3),
+            startIndex = 0,
+            sampleRate = SAMPLE_RATE,
+            synth = { index, _, emit ->
+                readSentence(
+                    synthesize = {
+                        emit(samples(100))
+                        if (index == 1) throw dornaFailure(-10, "Ravi", "synthesis")
+                    },
+                    onRejected = { rejected.add(index) },
+                )
+            },
+            sink = sink,
+            onChunkStarted = {},
+            onFinished = { finished.countDown() },
+            onError = { throw AssertionError(it) },
+        )
+        try {
+            pipeline.start()
+            assertTrue(finished.await(TIMEOUT_S, TimeUnit.SECONDS))
+            assertEquals(listOf(1), rejected)
+            assertEquals(300, sink.totalSamples())
+            assertTrue(sink.drained)
+        } finally {
+            pipeline.stop()
+        }
+    }
+
+    @Test
+    fun missingModelStillStopsTheReader() {
+        val failure = dornaFailure(-2, "Ravi", "startup")
+        val actual = org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            readSentence({ throw failure }, { throw AssertionError("unexpected recovery") })
+        }
+        assertEquals(failure, actual)
     }
 
     @Test

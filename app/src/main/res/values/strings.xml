@@ -511,4 +511,6 @@
     <string name="voice_language_format">%1$s voice</string>
     <string name="voice_tuning_short">Tuning</string>
     <string name="voice_download_failed">Download failed. Check your connection and available storage, then retry.</string>
+    <string name="ravi_incomplete_sentence">Ravi couldn’t finish sentence %1$d. Continuing with the next sentence.</string>
+    <string name="ravi_incomplete_reading">Ravi couldn’t finish these sentences. Retry them with a different voice. (%1$s)</string>
 </resources>

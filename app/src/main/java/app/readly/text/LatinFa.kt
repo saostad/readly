@@ -167,13 +167,51 @@ object LatinFa {
         return converted.joinToString(ZWNJ.toString())
     }
 
+    // Match the desktop reader. Only split a handle or domain when every
+    // component has a dictionary entry.
+    private fun identifier(token: String): String? {
+        var tail = token.lowercase()
+        val words = mutableListOf<String>()
+        while (tail.isNotEmpty()) {
+            val key = wordList().keys.filter { tail.startsWith(it) }.maxByOrNull { it.length } ?: return null
+            words.add(wordList().getValue(key))
+            tail = tail.drop(key.length)
+        }
+        return words.joinToString(" ")
+    }
+
+    private val quarter = Regex("""\b[Qq]([1-4۱-۴١-٤])\b""")
+    private val path = Regex("""[a-zA-Z][a-zA-Z0-9_-]*(?:/[a-zA-Z0-9_-]+)+""")
+    private val versus = Regex("""\bvs\.?\s+""")
+    private val ampersand = Regex("""\s*&\s*""")
+
+    private fun notation(text: String): String {
+        val quarters = quarter.replace(text) {
+            when (it.groupValues[1]) {
+                "1", "۱", "١" -> "کیو وان"
+                "2", "۲", "٢" -> "کیو تو"
+                "3", "۳", "٣" -> "کیو تری"
+                else -> "کیو فور"
+            }
+        }
+        val paths = path.replace(quarters) {
+            if (it.value.none { c -> c == '-' || c == '_' } && it.value.count { c -> c == '/' } == 1) {
+                return@replace it.value.replace("/", " یا ")
+            }
+            it.value.replace("/", " اِسلَش ").replace("-", " دَش ")
+        }
+        return ampersand.replace(versus.replace(paths, "در برابر "), " اَند ")
+    }
+
     /** Convert Latin-letter words in [text] to Persian spelling. Everything else is copied as is. */
-    fun persianize(text: String): Persianized {
+    fun persianize(input: String): Persianized {
+        val text = if (input.any(::isAsciiAlphabetic)) notation(input) else input
         val result = StringBuilder(text.length)
         val approximated = mutableListOf<String>()
         var index = 0
         while (index < text.length) {
             if (isAsciiAlphabetic(text[index])) {
+                val start = index
                 val token = StringBuilder()
                 while (index < text.length) {
                     val c = text[index]
@@ -189,12 +227,27 @@ object LatinFa {
                         break
                     }
                 }
-                result.append(convertToken(token.toString(), approximated))
-                if (index < text.length && isArabicScript(text[index])) {
+                val name = text.getOrNull(start - 1) in listOf('@', '_') ||
+                    text.startsWith(" دات ", index) || text.getOrNull(index) == '_'
+                val spoken = if (name) identifier(token.toString()) else null
+                result.append(spoken ?: convertToken(token.toString(), approximated))
+                if (index < text.length && isArabicScript(text[index]) && text[index].isLetter()) {
                     result.append(ZWNJ)
                 }
             } else {
-                result.append(text[index])
+                val next = text.getOrNull(index + 1)
+                val prev = text.getOrNull(index - 1)
+                when {
+                    text[index] == '@' && next != null && isAsciiAlphabetic(next) -> result.append("اَت ")
+                    text[index] == '_' && prev != null && (isAsciiAlphabetic(prev) || prev in '0'..'9') ->
+                        result.append(" آندرلاین ")
+                    text[index] == '/' && prev != null && !prev.isDigit() && next != null && !next.isDigit() -> {
+                        if (!result.endsWith(' ')) result.append(' ')
+                        result.append("یا")
+                        if (next != ' ') result.append(' ')
+                    }
+                    else -> result.append(text[index])
+                }
                 index++
             }
         }

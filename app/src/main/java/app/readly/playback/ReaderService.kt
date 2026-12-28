@@ -2882,13 +2882,27 @@ class ReaderService : MediaBrowserService() {
         // No ensureForeground(): onStartCommand entered the foreground on the main
         // thread for this command already. A worker-side startForeground here could
         // throw ForegroundServiceStartNotAllowedException after a goIdle() detach.
+        val incomplete = java.util.concurrent.ConcurrentSkipListSet<Int>()
         lateinit var mine: ChunkPipeline
         mine = ChunkPipeline(
             chunks = chunks,
             startIndex = startIndex,
             sampleRate = rate,
             synth = { index, isStopped, emit ->
-                synthChunk(chunks[index].text, isStopped, emit, docPack, lang, chunks.getOrNull(index + 1)?.text)
+                readSentence(
+                    synthesize = {
+                        synthChunk(chunks[index].text, isStopped, emit, docPack, lang, chunks.getOrNull(index + 1)?.text)
+                    },
+                    onRejected = { error ->
+                        if (!isStopped()) {
+                            incomplete.add(index)
+                            Log.e("Readly", "fallback: true, attempted=ravi_synthesis, reason=unstable_take, taken=continue_reading, sentence=$index", error)
+                            val message = getString(R.string.ravi_incomplete_sentence, index + 1)
+                            ReaderState.update { it.copy(notice = message) }
+                            mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+                        }
+                    },
+                )
             },
             sink = TrackSink(track),
             onChunkStarted = { index ->
@@ -2928,6 +2942,13 @@ class ReaderService : MediaBrowserService() {
                 synchronized(pipelineLock) {
                     if (pipeline !== mine) return@ChunkPipeline
                     pipeline = null
+                }
+                // Let the queued audio and later sentences finish before
+                // reporting any exhausted takes. Keep the reading retryable.
+                if (incomplete.isNotEmpty()) {
+                    val numbers = incomplete.joinToString { (it + 1).toString() }
+                    postError(IOException(getString(R.string.ravi_incomplete_reading, numbers)))
+                    return@ChunkPipeline
                 }
                 setNoisyRegistered(false)
                 ReaderState.update { it.copy(status = ReaderStatus.FINISHED) }

@@ -12,6 +12,7 @@ internal class PersianVoiceError(
     val summary: String,
     action: String,
     cause: Throwable? = null,
+    val unstableTake: Boolean = false,
 ) : IOException("$summary. $action", cause)
 
 private const val UPDATE = "Update Readly."
@@ -67,7 +68,7 @@ internal fun dornaFailure(code: Int, voice: String, operation: String): PersianV
     -4 -> PersianVoiceError("$voice could not open its model", "Check the voice download.")
     -5 -> PersianVoiceError("Persian pronunciation failed", "Check the sentence and its spacing.")
     -6 -> PersianVoiceError("$voice could not process the voice data", UPDATE)
-    -10 -> PersianVoiceError("$voice could not keep a stable reading", "Check Ravi settings or shorten the sentence.")
+    -10 -> PersianVoiceError("$voice could not keep a stable reading", "Check Ravi settings or shorten the sentence.", unstableTake = operation == "synthesis")
     -7 -> PersianVoiceError("$voice returned no audio", "Check the text.")
     -8 -> PersianVoiceError("Persian speech data is incompatible", "Check for updates in Pocket settings.")
     else -> PersianVoiceError("$voice failed during $operation (Dorna $code)", "Restart Readly.")
