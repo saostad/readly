@@ -246,8 +246,17 @@ object TextSanitizer {
         }
         val lines = text.split("\n")
         var i = 0
+        var quoted = false
         while (i < lines.size) {
             val line = lines[i]
+            val inQuote = quoteMarker.containsMatchIn(line)
+            // A quoted paragraph has its own language. Never append the
+            // opening English sentence to a Persian introduction or vice versa.
+            if (quoted != inQuote && current.isNotEmpty() &&
+                (line.any { it.isLetter() && LatinFa.isArabicScript(it) } ||
+                    current.any { part -> part.any { it.isLetter() && LatinFa.isArabicScript(it) } })
+            ) flush()
+            quoted = inQuote
             val stripped = line.trim()
             if (stripped.isEmpty()) {
                 flush(); i++; continue
@@ -305,7 +314,12 @@ object TextSanitizer {
             if (item != null) {
                 flush()
                 if (item.trim().isNotEmpty()) {
-                    paras.add(Para(inline(item.trim()), punctuate = true))
+                    val body = inline(item.trim())
+                    val ordinal = content.trimStart().takeWhile { it.isDigit() }
+                    val prefix = if (ordinal.isNotEmpty() && isPersianText(body)) {
+                        ordinal + "، "
+                    } else ""
+                    paras.add(Para(prefix + body, punctuate = true))
                 }
                 i++; continue
             }

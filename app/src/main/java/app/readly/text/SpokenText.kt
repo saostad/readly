@@ -26,6 +26,12 @@ data class SpokenResult(
  * and are read as they are. The chunk's display text never changes.
  */
 object SpokenText {
+    private val names = Regex("""(?i)\b(saeid|vaataa)\b""")
+
+    private fun englishNames(text: String) = names.replace(text) {
+        if (it.value.equals("saeid", ignoreCase = true)) "Sah-eed" else "Vah-tah"
+    }
+
     fun forVoice(chunkText: String, lang: String, options: NormalizeOptions): SpokenResult {
         if (lang == "fa") {
             return try {
@@ -64,8 +70,9 @@ object SpokenText {
         }
         if (lang != "en") return SpokenResult(chunkText, degraded = false)
         return try {
-            val result = EnglishNormalizer.normalizeReport(chunkText, options)
-            SpokenResult(result.text, degraded = result.skippedRules > 0)
+            val result = EnglishNormalizer.normalizeReport(MixedReading.englishSurface(chunkText), options)
+            val spoken = if (options.normalizeText) englishNames(result.text) else result.text
+            SpokenResult(spoken, degraded = result.skippedRules > 0)
         } catch (e: Exception) {
             NormalizerLog.error(
                 "fallback: true, attempted=english_text_normalization, " +

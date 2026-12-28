@@ -47,7 +47,15 @@ object SentenceChunker {
         }
         val out = mutableListOf<Chunk>()
         var isFirst = true
-        for ((paraStart, paraEnd) in paragraphs(input)) {
+        val spans = paragraphs(input)
+        val passages = if (lang == "fa" && input.any { it in "«“\"" }) spans.flatMap { (start, end) ->
+            val parts = mutableListOf<Pair<Int, Int>>()
+            for (range in MixedReading.passages(input.substring(start, end))) {
+                trimAdd(input, start + range.first, start + range.last + 1, parts)
+            }
+            parts
+        } else spans
+        for ((paraStart, paraEnd) in passages) {
             var sentences = splitSentences(input, paraStart, paraEnd, lang)
             if (sentences.isEmpty()) continue
             if (isFirst) {

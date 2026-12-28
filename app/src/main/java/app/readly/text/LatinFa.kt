@@ -185,8 +185,16 @@ object LatinFa {
     private val versus = Regex("""\bvs\.?\s+""")
     private val ampersand = Regex("""\s*&\s*""")
 
+    private val slug = Regex("""(^|[\s(])(/[-a-zA-Z0-9_]+/)""")
+    private val route = Regex("""\bATL\s+(?:to|→|به)\s+FLL\b""")
+    private val day = Regex("""(?i)\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+([0-9]{1,2})(?:st|nd|rd|th)\b""")
+
     private fun notation(text: String): String {
-        val quarters = quarter.replace(text) {
+        val slugs = slug.replace(text) {
+            it.groupValues[1] + "اِسلَش " + it.groupValues[2].trim('/').replace("-", " دَش ") + " اِسلَش"
+        }
+        val dates = day.replace(route.replace(slugs, "آتلانتا تا فورت لاتِردِیل"), "$2 $1")
+        val quarters = quarter.replace(dates) {
             when (it.groupValues[1]) {
                 "1", "۱", "١" -> "کیو وان"
                 "2", "۲", "٢" -> "کیو تو"

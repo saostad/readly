@@ -55,6 +55,8 @@ import app.readly.model.VoicePack
 import app.readly.text.Chunk
 import app.readly.text.DateOrder
 import app.readly.text.LanguageDetector
+import app.readly.text.MixedReading
+import app.readly.tts.pocket.PocketAudio
 import app.readly.text.NormalizeOptions
 import app.readly.text.SentenceChunker
 import app.readly.text.SourceFormat
@@ -2876,6 +2878,20 @@ class ReaderService : MediaBrowserService() {
             postError(IOException("Couldn't save this reading. Free some storage and try again.", error))
             return
         }
+        // Only use an already-installed English voice. Keep the original
+        // document pack, timeline, bookmark offsets and output rate throughout.
+        val mixedEnglish = lang == "fa" && "fa" in docPack.languages() &&
+            isSmartOn(this) && chunks.any { MixedReading.english(it.text) }
+        val englishPack = if (mixedEnglish) {
+            val installed = installedPacks()
+            SmartVoice.voiceAfterChange(
+                "en", installed, installedLangPack("en"), rtfByPack(), true, activePack(this),
+            )?.takeIf { "en" in it.languages() }
+        } else null
+        if (mixedEnglish && englishPack == null) {
+            Log.w("Readly", "fallback: true, attempted=english_passage, reason=no_installed_voice, taken=persian_reading")
+            ReaderState.update { it.copy(notice = getString(R.string.missing_english_passage_voice)) }
+        }
         val docId = currentDocumentId
         val docLocations = currentDocumentLocations
         val docTotalPages = currentDocumentTotalPages
@@ -2891,7 +2907,19 @@ class ReaderService : MediaBrowserService() {
             synth = { index, isStopped, emit ->
                 readSentence(
                     synthesize = {
-                        synthChunk(chunks[index].text, isStopped, emit, docPack, lang, chunks.getOrNull(index + 1)?.text)
+                        val text = chunks[index].text
+                        val next = chunks.getOrNull(index + 1)?.text
+                        if (englishPack != null && MixedReading.english(text)) {
+                            val sourceRate = engines.preload(englishPack.id)
+                            synthChunk(text, isStopped, { pcm ->
+                                if (!isStopped()) {
+                                    emit(if (sourceRate == rate) pcm else PocketAudio.applySpeed(pcm, sourceRate.toFloat() / rate))
+                                }
+                            }, englishPack, "en", next?.takeIf(MixedReading::english))
+                        } else {
+                            synthChunk(text, isStopped, emit, docPack, lang,
+                                next?.takeUnless { englishPack != null && MixedReading.english(it) })
+                        }
                     },
                     onRejected = { error ->
                         if (!isStopped()) {

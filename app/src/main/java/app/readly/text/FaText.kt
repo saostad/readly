@@ -252,7 +252,11 @@ object FaText {
     private val decimalRange = Regex("""([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)\s*[-–—]\s*([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)""")
     private val pair = Regex("""([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)\s*/\s*([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)""")
 
-    private fun technicalTokens(text: String): String {
+    private val location = Regex("""(?i)(\b[a-z0-9_-]+\.(?:[cm]?[jt]sx?|py|rs|kt|kts|java|go|rb|php|swift|cpp|cc|c|h|cs|html|css|vue|md|json|xml|ya?ml|sh|sql|dart)):([0-9۰-۹٠-٩]+)""")
+    private val unit = Regex("""(?i)([0-9۰-۹٠-٩])(kwh)\b""")
+
+    private fun technicalTokens(input: String): String {
+        val text = unit.replace(location.replace(input, "$1، خط $2"), "$1 $2")
         fun ascii(s: String) = s.map { digitValue(it) }.joinToString("")
         fun spell(s: String) = s.map {
             when (it.lowercaseChar()) {
