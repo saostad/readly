@@ -23,6 +23,9 @@ class MixedReadingTest {
 
     @Test
     fun quotedSentencesKeepOffsetsAndNamesStayWithTheNarrator() {
+        assertEquals("شروع و با،", SpokenText.forVoice("شروع و با", "fa", NormalizeOptions()).text)
+        assertEquals("کباب", SpokenText.forVoice("کباب", "fa", NormalizeOptions()).text)
+        assertEquals("Good day.", SpokenText.forVoice("«Good day.»", "en", NormalizeOptions()).text)
         val raw = "گفت «Good morning. Happy Monday!» و رفت. گزارش «Legacy Gold» را خواند."
         val chunks = SentenceChunker.chunk(raw, "fa")
         assertEquals(listOf("«Good morning. Happy Monday!»"), chunks.map { it.text }.filter(MixedReading::english))

@@ -10,8 +10,8 @@
     "phrases.tsv": "f66127bc33291533f1602fb7a87aff7ba67f8940bef8b107be818a4753cddceb",
     "speech.json": "e021a75d02c5dc187def0b61739a43ee37dc13ffbd8fbc3f51321b41c4acc343"
   },
-  "sha256": "ee569e087e596013cfc7cf1526033108c39e5e8a4cfc4e8049169503d06ec8dc",
-  "source": "3c094a54c5c02b2eabc16354fd2e0b2401a7485f",
+  "sha256": "cb98e4fdb7b16c3bc6b59c90a78b3f36b467bb3e92e40c0ae337f0aefe1ef4c5",
+  "source": "84f94521a851ad0321f0500f415333dfdc98b537",
   "speech": "1.0.5",
-  "tag": "v2.88.0"
+  "tag": "v2.89.0"
 }

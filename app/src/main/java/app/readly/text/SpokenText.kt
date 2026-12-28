@@ -54,8 +54,13 @@ object SpokenText {
                     result.approximated.isNotEmpty() -> SpokenNotice.APPROXIMATE_PERSIAN
                     else -> null
                 }
+                // A following quotation may have its own voice. Do not
+                // leave the Persian reader predicting a word after the join.
+                val phrase = if (result.text.endsWith(" با") || result.text.endsWith(" و")) {
+                    result.text + "،"
+                } else result.text
                 SpokenResult(
-                    result.text,
+                    phrase,
                     degraded = result.approximated.isNotEmpty() || result.skipped,
                     notice = notice,
                 )
@@ -70,7 +75,9 @@ object SpokenText {
         }
         if (lang != "en") return SpokenResult(chunkText, degraded = false)
         return try {
-            val result = EnglishNormalizer.normalizeReport(MixedReading.englishSurface(chunkText), options)
+            val surface = MixedReading.englishSurface(chunkText)
+            val source = if (surface.endsWith("”.") || surface.endsWith("\".")) surface.dropLast(1) else surface
+            val result = EnglishNormalizer.normalizeReport(source.trim('“', '”', '"'), options)
             val spoken = if (options.normalizeText) englishNames(result.text) else result.text
             SpokenResult(spoken, degraded = result.skippedRules > 0)
         } catch (e: Exception) {
