@@ -143,6 +143,7 @@ object SettingsWidgets {
         iconRes: Int? = null,
         title: String,
         subtitle: String,
+        titleEnd: View? = null,
         onClick: () -> Unit,
     ): NavRowHandles {
         lateinit var titleView: TextView
@@ -167,7 +168,15 @@ object SettingsWidgets {
                 text = subtitle
                 setPadding(0, dp(ctx, 2), 0, 0)
             }
-            labels.addView(titleView)
+            if (titleEnd == null) {
+                labels.addView(titleView)
+            } else {
+                labels.addView(LinearLayout(ctx).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(titleEnd)
+                })
+            }
             labels.addView(subView)
             addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(chevronView(ctx))

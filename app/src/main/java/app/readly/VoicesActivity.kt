@@ -23,6 +23,7 @@ import app.readly.model.InstallStage
 import app.readly.model.VoiceCatalog
 import app.readly.model.VoiceFamily
 import app.readly.model.VoiceFamilyInfo
+import app.readly.model.VoiceGuide
 import app.readly.model.VoiceModelStore
 import app.readly.model.VoicePack
 import app.readly.playback.ReaderService
@@ -741,7 +742,11 @@ class VoicesActivity : Activity(), InstallTask.Listener {
             }
             statusText.text = listOfNotNull(
                 "${VoiceCatalog.shortName(pack)} · $state",
-                listOfNotNull(pack.about, pack.rtfNote).joinToString(" · "),
+                if ("fa" in pack.languages()) {
+                    VoiceGuide.forPack(pack, ReaderService.speakerIdFor(this@VoicesActivity, pack.id)).summary
+                } else {
+                    listOfNotNull(pack.about, pack.rtfNote).joinToString(" · ")
+                },
                 // The card's badge is about this voice, not the one being viewed.
                 usedHere.takeIf { used -> used.isNotEmpty() && used.none { it.id == pack.id } }
                     ?.joinToString { VoiceCatalog.shortName(it) }

@@ -51,14 +51,18 @@ object ReadingVoices {
             }
             else -> ""
         }
-        return matches(query, "${VoiceCatalog.shortName(pack)} ${pack.speakers.joinToString(" ")} $aliases")
+        val description = "${VoiceCatalog.shortName(pack)} ${pack.speakers.joinToString(" ")} $aliases"
+        return matches(query, "$description ${VoiceGuide.searchTerms(pack)}")
     }
 
     fun matches(query: String, description: String): Boolean {
         val text = description.lowercase()
         val terms = query.lowercase().split(words).filter(String::isNotBlank)
+        val tokens = text.split(words).filter(String::isNotEmpty)
         return terms.all { term ->
-            text.contains(term) || (term.length > 1 && text.split(words).any { it.isNotEmpty() && oneEdit(term, it) })
+            // "male" is a substring of "female". Match voice types as whole words.
+            if (term == "male" || term == "female") term in tokens
+            else text.contains(term) || (term.length > 1 && tokens.any { oneEdit(term, it) })
         }
     }
 

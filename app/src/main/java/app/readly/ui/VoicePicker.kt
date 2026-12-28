@@ -4,8 +4,13 @@ import android.app.Activity
 import android.app.Dialog
 import android.speech.tts.TextToSpeech
 import android.text.Editable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +28,7 @@ import app.readly.VoicesActivity
 import app.readly.model.InstallStage
 import app.readly.model.ReadingVoices
 import app.readly.model.VoiceCatalog
+import app.readly.model.VoiceGuide
 import app.readly.model.VoiceModelStore
 import app.readly.model.VoicePack
 import app.readly.playback.ReaderService
@@ -84,27 +90,61 @@ class VoicePicker(
     private var sample: Button? = null
     private var testText = activity.getString(if (language == "fa") R.string.try_fa else R.string.try_en)
 
+    private class VoiceRow(activity: Activity) {
+        val status = TextView(activity, null, 0, R.style.Small).apply {
+            setPaddingRelative(SettingsWidgets.dp(activity, 6), 0, 0, 0)
+        }
+        val views = SettingsWidgets.navRow(activity, title = "", subtitle = "", titleEnd = status) {}.also {
+            it.root.tag = this
+            it.root.isFocusable = false
+            it.root.isClickable = false
+            it.titleView.maxLines = 2
+            it.titleView.ellipsize = TextUtils.TruncateAt.END
+            it.subtitleView.apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                val minimum = resources.getDimensionPixelSize(R.dimen.autosize_min)
+                val normal = resources.getDimensionPixelSize(R.dimen.text_small)
+                if (normal > minimum) setAutoSizeTextTypeUniformWithConfiguration(
+                    minimum, normal, 1, TypedValue.COMPLEX_UNIT_PX,
+                )
+            }
+        }
+    }
+
     private val rows = object : BaseAdapter() {
         override fun getCount() = visible.size
         override fun getItem(position: Int) = visible[position]
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val row = convertView?.tag as? SettingsWidgets.NavRowHandles
-                ?: SettingsWidgets.navRow(activity, title = "", subtitle = "") {}.also {
-                    it.root.tag = it
-                    it.root.isFocusable = false
-                    it.root.isClickable = false
-                }
+            val holder = convertView?.tag as? VoiceRow ?: VoiceRow(activity)
+            val row = holder.views
             val pack = getItem(position)
-            val active = choice == pack.id && pack.id in installedIds
-            row.titleView.text = label(activity, pack)
+            val installed = pack.id in installedIds
+            val active = choice == pack.id && installed
+            val auto = choice == null && automatic == pack
+            val speaker = ReaderService.speakerIdFor(activity, pack.id)
+            val guide = VoiceGuide.forPack(pack, speaker)
+            row.titleView.text = ReadingVoices.label(pack, speaker)
             row.titleView.setTextColor(activity.getColor(if (active) R.color.accent else R.color.text))
-            row.subtitleView.text = when {
-                active -> activity.getString(R.string.in_use_for_format, languageName)
-                pack.id !in installedIds -> activity.getString(R.string.download_variant_format, pack.sizeMb)
-                choice == null && automatic == pack -> activity.getString(R.string.system_voice_automatic)
+            row.subtitleView.text = SpannableString(guide.summary).apply {
+                val color = activity.getColor(if (active) R.color.accent else R.color.text)
+                setSpan(ForegroundColorSpan(color), length - guide.speed.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            holder.status.text = when {
+                active -> activity.getString(R.string.status_in_use)
+                !installed -> activity.getString(R.string.voice_download_size, pack.sizeMb)
+                auto -> activity.getString(R.string.chip_auto)
                 else -> activity.getString(R.string.status_downloaded)
             }
+            holder.status.setTextColor(activity.getColor(if (active || auto) R.color.accent else R.color.text2))
+            val state = when {
+                active -> activity.getString(R.string.in_use_for_format, languageName)
+                !installed -> activity.getString(R.string.download_variant_format, pack.sizeMb)
+                auto -> activity.getString(R.string.system_voice_automatic)
+                else -> activity.getString(R.string.status_downloaded)
+            }
+            row.root.contentDescription = listOf(row.titleView.text, guide.summary, state).joinToString(", ")
             return row.root
         }
     }
@@ -223,6 +263,10 @@ class VoicePicker(
         }
         val header = if (pack.speakers.size == 1) ReadingVoices.label(pack, 0) else VoiceCatalog.shortName(pack)
         line(header, R.style.CardTitle)
+        var speaker = (trialSpeaker ?: ReaderService.speakerIdFor(activity, pack.id)).coerceIn(pack.speakers.indices)
+        val guide = VoiceGuide.forPack(pack, speaker)
+        val summary = line(guide.summary)
+        if (guide.detail.isNotEmpty()) line(guide.detail)
         val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         fun action(label: String, primary: Boolean = false, click: () -> Unit): Button {
             val style = if (primary) R.style.Btn_Primary else R.style.Btn_Ghost
@@ -236,10 +280,10 @@ class VoicePicker(
             return button
         }
         if (pack.id in installedIds) {
-            var speaker = trialSpeaker ?: ReaderService.speakerIdFor(activity, pack.id).coerceIn(pack.speakers.indices)
             if (pack.speakers.size > 1) {
                 val speakers = FlowLayout(activity)
                 fun renderSpeakers() {
+                    summary.text = VoiceGuide.forPack(pack, speaker).summary
                     speakers.removeAllViews()
                     for (i in pack.speakers.indices) {
                         val style = if (speaker == i) R.style.Chip_Selected else R.style.Chip
@@ -314,7 +358,6 @@ class VoicePicker(
                 if (trialSpeaker != null && !activity.isChangingConfigurations) activity.finish()
             }
         } else {
-            line(pack.rtfNote)
             if (pack.hasRecording) {
                 sample = action(activity.getString(R.string.sample_button)) { recording(pack) }
             }

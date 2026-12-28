@@ -84,6 +84,21 @@ edit the test sentence and tap **Try voice**. Only **Use for Persian** or
 selection for that language. **Recording** plays a prerecorded example before
 a download. Once installed, voices work offline.
 
+Persian voice rows show the voice type, listening impressions and estimated
+generation speed relative to **Pokka · Ravi** (1×). For example, **≈2× Ravi**
+means the same duration of speech takes about half as long to generate.
+Playback speed stays unchanged. Tap a voice to see the estimated time to
+generate 10 seconds of speech, or search for **male**, **female**, **مردانه**
+or **زنانه**.
+
+The speed estimates come from Readly 0.24.0 on a Pixel 11 Pro at normal speed
+on December 27, 2026. After one warm-up, each of the 21 Persian packs read the
+same four passages about a driver, the time, sugar and a weather warning.
+The comparison uses total audio duration divided by total synthesis time,
+including retries and excluding model loading. Hardware and text affect timing.
+The listening notes describe the sample voices. Try your own text to compare
+pronunciation and phrasing.
+
 **Tiny Ava v2 · Mana** replaces Parisa for Persian on the device. Existing
 Tiny Ava selections resolve to Mana. **Pocket v2 · Dariush**
 appears when the private pack is installed. Both support **Try voice** with
