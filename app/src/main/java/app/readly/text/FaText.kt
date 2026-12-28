@@ -244,14 +244,63 @@ object FaText {
 
     private fun isAsciiAlphabetic(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z'
 
+    // Mirror Smart Voices before dates, fractions and ranges consume the punctuation.
+    private val version = Regex("""\b(?:[vV][0-9۰-۹٠-٩]+(?:\.[0-9۰-۹٠-٩]+)+|[0-9۰-۹٠-٩]+(?:\.[0-9۰-۹٠-٩]+){2,})\b""")
+    private val hash = Regex("""(?i)\b(کامیت|commit|هش)\s+([0-9a-f]+)\b""")
+    private val issue = Regex("""#([0-9۰-۹٠-٩]+)\b""")
+    private val stage = Regex("""\b(نفره|مرحله|سطح|سناریو|کد)\s*\(([0-9۰-۹٠-٩]+)-([0-9۰-۹٠-٩]+)\)([،,]?)""")
+    private val decimalRange = Regex("""([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)\s*[-–—]\s*([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)""")
+    private val pair = Regex("""([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)\s*/\s*([0-9۰-۹٠-٩]+[.٫][0-9۰-۹٠-٩]+)""")
+
+    private fun technicalTokens(text: String): String {
+        fun ascii(s: String) = s.map { digitValue(it) }.joinToString("")
+        fun spell(s: String) = s.map {
+            when (it.lowercaseChar()) {
+                'a' -> "اِی"
+                'b' -> "بی"
+                'c' -> "سی"
+                'd' -> "دی"
+                'e' -> "ای"
+                'f' -> "اِف"
+                else -> digitValue(it).toString()
+            }
+        }.joinToString(" ")
+        val versions = version.replace(text) { match ->
+            var end = match.range.first
+            fun previous(): String {
+                while (end > 0 && text[end - 1].isWhitespace()) end--
+                val last = end
+                while (end > 0 && !text[end - 1].isWhitespace()) end--
+                return text.substring(end, last).trimStart('(', '«')
+            }
+            val prefix = previous().let { if (it == "رسمی") previous() else it }
+            val name = if (match.value.startsWith("v", ignoreCase = true) &&
+                prefix !in listOf("نسخه", "نسخهٔ", "نسخه‌ی", "ورژن")
+            ) "وی " else ""
+            name + match.value.trimStart('V', 'v').split('.').joinToString(" نقطه ") {
+                val digits = ascii(it)
+                if (digits.length > 1 && digits.startsWith("0")) spell(digits) else digits
+            }
+        }
+        val hashes = hash.replace(versions) { it.groupValues[1] + " " + spell(it.groupValues[2]) }
+        val ids = issue.replace(hashes) { "شماره " + spell(it.groupValues[1]) }
+        val stages = stage.replace(ids) {
+            val g = it.groupValues
+            val code = ascii(g[2]) + " خط تیره " + ascii(g[3])
+            if (g[1] == "نفره" && g[4].isNotEmpty()) "نفره با کد $code." else g[1] + " ($code)" + g[4]
+        }
+        return pair.replace(decimalRange.replace(stages, "$1 تا $2"), "$1 و $2")
+    }
+
     /**
      * Expand dates, times, ranges, signs, Persian decimals, currency,
      * symbols and abbreviations in Persian text. Text that matches no
      * rule is returned unchanged.
      */
     fun expand(text: String): String {
-        val chars = text.toList()
-        val result = StringBuilder(text.length)
+        val expanded = technicalTokens(text)
+        val chars = expanded.toList()
+        val result = StringBuilder(expanded.length)
         var symbolChanged = false
         var index = 0
         while (index < chars.size) {
@@ -334,7 +383,7 @@ object FaText {
                 if (chars.getOrNull(run.end) in listOf('+', '=', '×', '÷')) {
                     result.append(number)
                 } else {
-                    result.append(text.substring(index, run.end))
+                    result.append(expanded, index, run.end)
                 }
                 index = run.end
                 continue

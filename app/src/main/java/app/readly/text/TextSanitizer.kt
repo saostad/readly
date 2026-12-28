@@ -313,6 +313,33 @@ object TextSanitizer {
             if (isTableSeparator(trimmed)) {
                 flush(); i++; continue
             }
+            if (persian && '|' in trimmed && isPersianText(trimmed) &&
+                lines.getOrNull(i + 1)?.trim()?.let(::isTableSeparator) == true
+            ) {
+                flush()
+                val headers = tableCells(trimmed)
+                val data = lines.subList(i + 2, lines.size).asSequence().takeWhile { '|' in it }.map { tableCells(it.trim()) }.toList()
+                paras.add(Para("این جدول " + data.size + " ردیف دارد.", punctuate = true))
+                paras.add(Para(headers.filter { it.isNotEmpty() }.joinToString("، "), punctuate = true))
+                for (cells in data) {
+                    val sparse = cells.any { it.isEmpty() }
+                    val values = cells.mapIndexedNotNull { column, cell ->
+                        if (cell.isEmpty()) return@mapIndexedNotNull null
+                        val label = headers.getOrNull(column).orEmpty()
+                        val status = cell.substringBefore(' ') in setOf("روشن", "خاموش", "فعال", "غیرفعال")
+                        if (label.isNotEmpty() && (sparse || status)) {
+                            val name = if (status && label.startsWith("دوربین و ")) "دوربین" else label
+                            "$name $cell"
+                        } else cell
+                    }
+                    val row = values.joinToString("، ")
+                        .replace("هرتز، دوربین ", "هرتز با دوربین ")
+                        .replace("صفحهٔ گوشی، دوربین ", "صفحهٔ گوشی با دوربین ")
+                    paras.add(Para(row, punctuate = true))
+                }
+                i += data.size + 2
+                continue
+            }
             if ('|' in trimmed) {
                 flush()
                 paras.add(Para(tableRow(trimmed), punctuate = true))
@@ -395,7 +422,10 @@ object TextSanitizer {
         return restoreCodes(structureInline(masked), codes)
     }
 
-    private fun tableRow(trimmed: String): String {
+    private fun tableRow(trimmed: String): String =
+        tableCells(trimmed).filter { it.isNotEmpty() }.joinToString(", ")
+
+    private fun tableCells(trimmed: String): List<String> {
         val codes = mutableListOf<String>()
         val masked = codeSpan.replace(trimmed) { m ->
             codes.add(m.groups[1]!!.value)
@@ -403,10 +433,9 @@ object TextSanitizer {
         }
         // Clean each cell first (icons/badges/emoji drop out), then join the
         // survivors, so emptied cells never strand runs of commas.
-        return masked.split('|').map { it.trim() }.filter { it.isNotEmpty() }
-            .map { restoreCodes(structureInline(it), codes).trim() }
-            .mapNotNull { cleanup(Para(it, punctuate = false)) }
-            .joinToString(", ")
+        return masked.removePrefix("|").removeSuffix("|").split('|')
+            .map { restoreCodes(structureInline(it.trim()), codes).trim() }
+            .map { cleanup(Para(it, punctuate = false)).orEmpty() }
     }
 
     private fun structureInline(text: String): String {

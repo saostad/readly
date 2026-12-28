@@ -5,6 +5,25 @@ import org.junit.Test
 
 /** Port of the `fa_text.rs` unit tests in smart-voices. */
 class FaTextTest {
+    @Test
+    fun keepStageAndScenarioTogetherBeforeTheNextColumn() {
+        assertEquals("۴ نفره با کد 9 خط تیره 3. نمایشگر", FaText.expand("۴ نفره (۹-۳)، نمایشگر"))
+        assertEquals("مرحله (9 خط تیره 2)، بعد", FaText.expand("مرحله (۹-۲)، بعد"))
+    }
+
+
+    @Test
+    fun technicalNumbersHaveDifferentReadings() {
+        assertEquals("نسخهٔ 0 نقطه 1 نقطه 126", FaText.expand("نسخهٔ v0.1.126"))
+        assertEquals("وی 2 نقطه 10 نقطه 0 3", FaText.expand("v2.10.03"))
+        assertEquals("build-وی 1 نقطه 2 نقطه 3 دات apk", FaText.expand("build-v1.2.3.apk"))
+        assertEquals("مرحله (9 خط تیره 2)", FaText.expand("مرحله (۹-۲)"))
+        assertEquals("از ۲ تا ۵ (3 تا 4 روز)", FaText.expand("از ۲ تا ۵ (۳-۴ روز)"))
+        assertEquals("کامیت 0 دی اِف 6 7 9 بی", FaText.expand("کامیت 0df679b"))
+        assertEquals("۳٫۰۵ تا ۴٫۲", FaText.expand("۳٫۰۵–۴٫۲"))
+        assertEquals("PR شماره 5 3 2 7", FaText.expand("PR #5327"))
+        assertEquals("۵۹٫۶ و ۵۹٫۵ fps", FaText.expand("۵۹٫۶ / ۵۹٫۵ fps"))
+    }
 
     @Test
     fun datesAndTimes() {

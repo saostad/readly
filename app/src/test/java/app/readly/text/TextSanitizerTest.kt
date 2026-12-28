@@ -7,6 +7,15 @@ import org.junit.Test
 class TextSanitizerTest {
 
     @Test
+    fun persianTableKeepsCellLabelsAlignedWithoutRepeatingEveryHeader() {
+        val raw = "| نام | دوربین و حسگر | سرعت |\n|---|---|---|\n| پرواز | روشن | ۵۰ fps |\n| دویدن | | ۶۰ fps |"
+        val text = TextSanitizer.sanitizePlain(raw)
+        val display = "| نمایشگر | دوربین |\n|---|---|\n| ۶۰ هرتز | خاموش |"
+        assertTrue(TextSanitizer.sanitizePlain(display).endsWith("۶۰ هرتز با دوربین خاموش."))
+        assertEquals("این جدول 2 ردیف دارد.\n\nنام، دوربین و حسگر، سرعت.\n\nپرواز، دوربین روشن، ۵۰ fps.\n\nنام دویدن، سرعت ۶۰ fps.", text)
+    }
+
+    @Test
     fun sanitize_markdown_readmeFixture_producesSpokenProse() {
         val input = """
             ---
