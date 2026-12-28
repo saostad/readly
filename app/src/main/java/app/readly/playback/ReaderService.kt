@@ -244,6 +244,9 @@ class ReaderService : MediaBrowserService() {
         const val KEY_RAVI_PERIODICITY = "raviPeriodicity"
         const val KEY_RAVI_VOICED = "raviVoiced"
         const val KEY_RAVI_ATTEMPTS = "raviAttempts"
+        const val KEY_RAVI_MINI_TEMPERATURE = "raviMiniTemperature"
+        const val KEY_RAVI_MINI_SEED = "raviMiniSeed"
+        const val KEY_RAVI_MINI_STRIDE = "raviMiniStride"
         const val KEY_RAVI_MS_PER_CHAR = "raviMsPerChar"
         const val KEY_POCKET_DECODE_STEPS = "pocketDecodeSteps"
 

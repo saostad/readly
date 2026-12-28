@@ -66,6 +66,50 @@ class VoiceModelStoreTest {
     }
 
     @Test
+    fun miniDownloadsJustTheWeightsAndProtectsTheSharedSpeaker() {
+        val base = temp.newFolder()
+        val profile = requireNotNull(VoiceCatalog.byId("pokka-ravi"))
+        val catalogMini = requireNotNull(VoiceCatalog.byId("pokka-ravi-mini"))
+        val data = byteArrayOf(1, 2, 3, 4)
+        val mini = catalogMini.copy(sizeBytes = data.size.toLong(), sha256 = sha256(data))
+        var requests = 0
+        val store = VoiceModelStore(mini, base, { url, offset ->
+            requests++
+            assertEquals(mini.fileUrl, url)
+            assertEquals(0L, offset)
+            FakeConnection(200, "OK", data)
+        }, onInfo = {})
+        org.junit.Assert.assertThrows(IOException::class.java) {
+            store.install({ _, _, _ -> }, { false })
+        }
+        assertEquals(0, requests)
+        touch(base, "pokka-ravi/.complete")
+        val speaker = File(base, "pokka-ravi/ravi.pokka")
+        java.io.RandomAccessFile(speaker, "rw").use {
+            it.setLength(profile.sizeBytes - 1)
+            assertFalse(VoiceModelStore.profileReady(base, mini))
+            it.setLength(profile.sizeBytes)
+        }
+        assertFalse(VoiceModelStore.isPackInstalled(base, profile))
+        assertTrue(mini in ReadingVoices.available("fa", listOf(mini), emptySet()) {
+            VoiceModelStore.profileReady(base, it)
+        })
+        store.install({ _, _, _ -> }, { false })
+        assertEquals(1, requests)
+        assertTrue(store.isInstalled())
+        assertFalse(File(base, "pokka-mana").exists())
+        val weights = File(store.modelDir, mini.modelFile)
+        java.io.RandomAccessFile(weights, "rw").use { it.setLength(catalogMini.sizeBytes) }
+        assertTrue(VoiceModelStore.isPackInstalled(base, catalogMini))
+        val ravi = VoiceModelStore(profile, base, { _, _ -> error("private") }, onInfo = {})
+        org.junit.Assert.assertThrows(IOException::class.java) { ravi.delete() }
+        assertTrue(speaker.isFile)
+        store.delete()
+        assertFalse(store.isInstalled())
+        assertTrue(speaker.isFile)
+    }
+
+    @Test
     fun neuralDariushNeedsItsCompleteModelOnly() {
         val pack = requireNotNull(VoiceCatalog.byId("tiny-ava-v2-dariush-neural")).copy(sizeBytes = 4L)
         val base = temp.newFolder()

@@ -103,10 +103,19 @@ class VoiceModelStore(
             return removed
         }
 
+        /** Mini reuses the private speaker even if the owner removes the large Mana download. */
+        internal fun profileReady(base: File, pack: VoicePack): Boolean {
+            val id = pack.profileId ?: return true
+            val profile = VoiceCatalog.byId(id) ?: return false
+            val dir = File(base, profile.topDir)
+            val file = File(dir, profile.modelFile)
+            return File(dir, COMPLETE_MARKER).isFile && file.isFile && file.length() == profile.sizeBytes
+        }
+
         /** File-level install check, shared by [VoiceModelStore.isInstalled]. */
         internal fun isPackInstalled(base: File, pack: VoicePack): Boolean {
             val dir = File(base, pack.topDir)
-            if (!File(dir, COMPLETE_MARKER).isFile) return false
+            if (!File(dir, COMPLETE_MARKER).isFile || !profileReady(base, pack)) return false
             pack.basePackId?.let { id ->
                 val shared = VoiceCatalog.byId(id) ?: return false
                 if (shared.basePackId != null || !isPackInstalled(base, shared)) return false
@@ -152,6 +161,8 @@ class VoiceModelStore(
 
     /** Removes this pack's installed dir, if present. */
     fun delete() {
+        val dependent = VoiceCatalog.ALL.firstOrNull { it.profileId == pack.id && isPackInstalled(baseDir, it) }
+        if (dependent != null) throw IOException("Remove ${VoiceCatalog.shortName(dependent)} before its shared profile.")
         val dir = File(baseDir, pack.topDir)
         if (dir.exists()) {
             dir.deleteRecursively()
@@ -176,6 +187,9 @@ class VoiceModelStore(
      *   hash, unsafe path).
      */
     fun install(progress: (InstallStage, Long, Long) -> Unit, cancelled: () -> Boolean) {
+        if (!profileReady(baseDir, pack)) {
+            throw IOException("Install the local Ravi profile before downloading Ravi Mini.")
+        }
         if (!pack.downloadable) {
             throw IOException(
                 "${pack.displayName} can't be downloaded yet: copy ${pack.modelFile} to the " +

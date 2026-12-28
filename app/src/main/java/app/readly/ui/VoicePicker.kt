@@ -139,7 +139,10 @@ class VoicePicker(
         installedIds = local.map { it.id }.toSet()
         choice = ReaderService.packIdForLang(activity, language)
         automatic = ReaderService.automaticVoice(activity, language, local)
-        packs = ReadingVoices.available(language, VoiceCatalog.ALL, installedIds)
+        val directory = File(activity.noBackupFilesDir, "voices")
+        packs = ReadingVoices.available(language, VoiceCatalog.ALL, installedIds) {
+            VoiceModelStore.profileReady(directory, it)
+        }
         mode.removeAllViews()
         val smart = ReaderService.isSmartOn(activity)
         val title = if (smart) R.string.system_voice_automatic else R.string.voice_default_mode

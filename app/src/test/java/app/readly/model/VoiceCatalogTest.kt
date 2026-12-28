@@ -12,7 +12,7 @@ class VoiceCatalogTest {
 
     @Test
     fun pokkaIsASeparatePersianDownloadWithTheSharedManaWeights() {
-        val pack = VoiceCatalog.packsFor(VoiceFamily.POKKA).single { it.downloadable }
+        val pack = VoiceCatalog.packsFor(VoiceFamily.POKKA).single { it.id == "pokka-mana" }
         assertEquals("pokka-mana", pack.id)
         assertEquals("model.safetensors", pack.modelFile)
         assertEquals(setOf("fa"), pack.languages())
@@ -26,7 +26,7 @@ class VoiceCatalogTest {
     fun raviRequiresLocalInstallationAndDoesNotChangeTheDownload() {
         val packs = VoiceCatalog.packsFor(VoiceFamily.POKKA)
         val ravi = packs.single { it.id == "pokka-ravi" }
-        val mana = packs.single { it.downloadable }
+        val mana = packs.single { it.id == "pokka-mana" }
         assertEquals("ravi.pokka", ravi.modelFile)
         assertEquals(mana.id, ravi.basePackId)
         assertFalse(ravi.downloadable)
@@ -40,6 +40,22 @@ class VoiceCatalogTest {
         assertEquals(ravi, ReadingVoices.assigned("fa", ravi.id, packs))
         assertTrue(ReadingVoices.available("en", packs, all).isEmpty())
         assertEquals(SmartVoice.rank(mana), SmartVoice.rank(ravi))
+    }
+
+    @Test
+    fun miniHasItsOwnDownloadAndNeedsTheLocalProfile() {
+        val packs = VoiceCatalog.packsFor(VoiceFamily.POKKA)
+        val mini = packs.single { it.id == "pokka-ravi-mini" }
+        checkDornaModel(mini)
+        assertEquals("pokka-ravi", mini.profileId)
+        assertEquals("Pokka · Ravi Mini", ReadingVoices.label(mini, 0))
+        assertTrue(ReadingVoices.matches("راوی مینی", mini))
+        assertTrue(ReadingVoices.matches("Ravi Mini", mini))
+        assertFalse(ReadingVoices.matches("مانا", mini))
+        assertFalse(mini in ReadingVoices.available("fa", packs, emptySet()))
+        assertTrue(mini in ReadingVoices.available("fa", packs, setOf("pokka-ravi")))
+        assertEquals(mini, ReadingVoices.assigned("fa", mini.id, packs))
+        assertFalse(mini in ReadingVoices.available("en", packs, setOf(mini.id)))
     }
 
     private fun checkDornaModel(pack: VoicePack) {

@@ -140,6 +140,12 @@
     <string name="persian_skipped_notice">Some text was skipped: the Persian voice can only read Persian and English letters.</string>
     <string name="ravi_expand">Pokka · Ravi tuning</string>
     <string name="ravi_collapse">Hide Ravi tuning</string>
+    <string name="ravi_mini_temperature_label">Mini temperature</string>
+    <string name="ravi_mini_temperature_help">Controls variation in Ravi Mini. 0–1.5, default 0.32.</string>
+    <string name="ravi_mini_seed_label">Mini seed</string>
+    <string name="ravi_mini_seed_help">Initial value for each sentence. Use a nonnegative integer. Default 2177.</string>
+    <string name="ravi_mini_stride_label">Mini retry step</string>
+    <string name="ravi_mini_stride_help">Increase the seed by this amount after a rejected take. Minimum and default 1.</string>
     <string name="ravi_advice_pause_ms_label" formatted="false">Pause after warnings (ms)</string>
     <string name="ravi_advice_pause_ms_help">Keep advice separate from the warning. 100–700, default 360.</string>
     <string name="ravi_pitch_hz_label" formatted="false">Sustained pitch limit (Hz)</string>

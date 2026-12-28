@@ -11,7 +11,10 @@ object ReadingVoices {
         language: String,
         catalog: List<VoicePack>,
         installedIds: Set<String>,
-    ): List<VoicePack> = catalog.filter { language in it.languages() && (it.downloadable || it.id in installedIds) }
+        profileReady: (VoicePack) -> Boolean = { it.profileId == null || it.profileId in installedIds },
+    ): List<VoicePack> = catalog.filter {
+        language in it.languages() && (it.id in installedIds || it.downloadable && profileReady(it))
+    }
         .sortedWith(compareByDescending<VoicePack> { it.id in installedIds }
             .thenBy { it.family == VoiceFamily.PIPER })
 
@@ -35,7 +38,11 @@ object ReadingVoices {
     fun matches(query: String, pack: VoicePack): Boolean {
         val aliases = when (pack.family) {
             VoiceFamily.POCKET -> if (pack.id == "pocket-v2-dariush") "داریوش پاکت" else "Dorna Radio دورنا درنا پاکت"
-            VoiceFamily.POKKA -> if (pack.id == "pokka-ravi") "راوی پوکا پوکّا" else "مانا پوکا پوکّا"
+            VoiceFamily.POKKA -> when (pack.id) {
+                "pokka-ravi-mini" -> "راوی مینی پوکا پوکّا"
+                "pokka-ravi" -> "راوی پوکا پوکّا"
+                else -> "مانا پوکا پوکّا"
+            }
             VoiceFamily.TINY_AVA -> when (pack.id) {
                 "tiny-ava-v2-dariush-neural" -> "داریوش عصبی نورال آوا"
                 "tiny-ava-v2-dariush" -> "داریوش سریع آوا"

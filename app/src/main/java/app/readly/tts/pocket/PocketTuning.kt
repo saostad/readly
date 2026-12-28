@@ -28,6 +28,7 @@ data class PocketTuning(
     val noiseFloorDb: Float = -34f,
     val noiseDb: Float = 8f,
     val ravi: RaviTuning = RaviTuning(),
+    val mini: RaviMiniTuning = RaviMiniTuning(),
 ) {
     /**
      * @throws IllegalArgumentException naming the `pocket.*` key of the
@@ -35,6 +36,7 @@ data class PocketTuning(
      */
     fun validate() {
         ravi.validate()
+        mini.validate()
         require(noiseDb in 0f..15f) { "pocket.noise_db out of range (0..15)" }
         require(noiseFloorDb in -65f..-30f) { "pocket.noise_floor_db out of range (-65..-30)" }
         require(presenceDb in 0f..5f) { "pocket.presence_db out of range (0..5)" }
@@ -77,6 +79,18 @@ data class RaviTuning(
         require(voiced in 10..90) { "pocket.ravi_voiced must be between 10 and 90" }
         require(attempts in 1..3) { "pocket.ravi_attempts must be between 1 and 3" }
         require(msPerChar in 100..600) { "pocket.ravi_ms_per_char must be between 100 and 600" }
+    }
+}
+
+data class RaviMiniTuning(
+    val temperature: Float = 0.32f,
+    val seed: Int = 2177,
+    val stride: Int = 1,
+) {
+    fun validate() {
+        require(temperature in 0f..1.5f) { "pocket.ravi_mini_temperature must be between 0 and 1.5" }
+        require(seed >= 0) { "pocket.ravi_mini_seed must be nonnegative" }
+        require(stride > 0) { "pocket.ravi_mini_stride must be positive" }
     }
 }
 

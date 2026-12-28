@@ -21,6 +21,9 @@ class DornaEngineTest {
                 assertEquals(360, options.getInt("ravi_advice_pause_ms"))
                 assertEquals(180, options.getInt("ravi_pitch_hz"))
                 assertEquals(3, options.getInt("ravi_attempts"))
+                assertEquals(2177, options.getInt("ravi_mini_seed"))
+                assertEquals(0.32, options.getDouble("ravi_mini_temperature"), 0.00001)
+                assertEquals(1, options.getInt("ravi_mini_stride"))
                 assertEquals("model.safetensors", File(path).name)
                 output.value = handle
                 return 24000

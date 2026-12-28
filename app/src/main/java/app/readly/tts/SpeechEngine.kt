@@ -48,6 +48,9 @@ class SpeechEngine(
     init {
         if (!store.isInstalled()) {
             if (pack.family == VoiceFamily.POCKET || pack.family == VoiceFamily.TINY_AVA || pack.family == VoiceFamily.POKKA) {
+                if (pack.id == "pokka-ravi-mini") {
+                    throw PersianVoiceError("Pokka · Ravi Mini is incomplete", "Check the local Ravi profile and download Ravi Mini.")
+                }
                 if (pack.id == "pokka-ravi") {
                     throw PersianVoiceError("Pokka · Ravi is incomplete", "Install the local Ravi pack and keep Pokka · Mana downloaded.")
                 }
@@ -60,7 +63,7 @@ class SpeechEngine(
             VoiceFamily.POKKA, VoiceFamily.TINY_AVA, VoiceFamily.POCKET -> {
                 persian = try {
                     DornaEngine(File(store.modelDir, pack.modelFile), pack.family,
-                        pocketTuning, onPrefetchError)
+                        pocketTuning, onPrefetchError, packId = pack.id)
                 } catch (e: PersianVoiceError) {
                     throw e
                 } catch (e: IOException) {

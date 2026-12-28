@@ -95,6 +95,25 @@ class PocketTuningPrefsTest {
     }
 
     @Test
+    fun miniUsesRaviChecksAndItsOwnSampler() {
+        val built = PocketTuning()
+        val changed = built.copy(mini = RaviMiniTuning(0.4f, 88, 3))
+        val prefs = PocketTuningPrefs.values(changed)
+        assertEquals(changed, PocketTuningPrefs.load(prefs).tuning)
+        assertTrue(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, built, changed, "pokka-ravi-mini"))
+        val pitch = built.copy(ravi = RaviTuning(pitchHz = 170))
+        assertTrue(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, built, pitch, "pokka-ravi-mini"))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, built, changed, "pokka-ravi"))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POCKET, built, changed))
+        val invalid = listOf(
+            ReaderService.KEY_RAVI_MINI_TEMPERATURE to Float.NaN,
+            ReaderService.KEY_RAVI_MINI_SEED to -1,
+            ReaderService.KEY_RAVI_MINI_STRIDE to 0,
+        )
+        for (pair in invalid) assertTrue(PocketTuningPrefs.load(prefs + pair).invalidReason!!.contains("ravi_mini"))
+    }
+
+    @Test
     fun onlyAPocketVoiceIsRebuiltForNewTuning() {
         val built = PocketTuning()
         val changed = PocketTuning(maxTokens = 30)

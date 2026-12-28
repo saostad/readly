@@ -36,6 +36,9 @@ private fun PocketTuning.coreJson(): String = JSONObject()
     .put("ravi_voiced", ravi.voiced)
     .put("ravi_attempts", ravi.attempts)
     .put("ravi_ms_per_char", ravi.msPerChar)
+    .put("ravi_mini_seed", mini.seed)
+    .put("ravi_mini_stride", mini.stride)
+    .put("ravi_mini_temperature", mini.temperature.toDouble())
     .put("max_tokens", maxTokens).put("min_tokens", minTokens)
     .put("g2p_window_chars", g2pWindowChars).put("temperature", temperature.toDouble())
     .put("eos_threshold", eosThreshold.toDouble()).put("frames_after_eos", framesAfterEos)
@@ -53,6 +56,7 @@ internal class DornaEngine(
     private val api: DornaLibrary = native,
     private val profile: () -> String = { DornaSpeech.source().json },
     expected: String = revision,
+    packId: String? = null,
 ) : Closeable {
     private val lifetime = ReentrantReadWriteLock()
     private var voice: Pointer? = null
@@ -64,7 +68,11 @@ internal class DornaEngine(
     private val nativeVoice = when (family) {
         VoiceFamily.POCKET -> 1 to "Pocket Farsi"
         VoiceFamily.TINY_AVA -> 2 to "Tiny Ava"
-        VoiceFamily.POKKA -> 3 to if (model.name == "ravi.pokka") "Pokka · Ravi" else "Pokka · Mana"
+        VoiceFamily.POKKA -> 3 to when {
+            packId == "pokka-ravi-mini" -> "Pokka · Ravi Mini"
+            model.name == "ravi.pokka" -> "Pokka · Ravi"
+            else -> "Pokka · Mana"
+        }
         else -> error("Unsupported Persian voice family")
     }
     private val voiceName = nativeVoice.second

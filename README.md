@@ -92,6 +92,14 @@ your own text. The Mac radio’s voice conversion step runs separately.
 **Pokka · Ravi** (راوی) uses the Pokka · Mana download. A private Ravi
 pack adds the speaker and its Persian pronunciation model. Readly lists
 it once both are installed. The two speakers share one copy of the weights.
+
+**Pokka · Ravi Mini** (راوی مینی) appears in the Persian voice picker
+when the private Ravi profile is on the device. Download the 132 MB Mini
+weights once. You can switch between Ravi and Ravi Mini offline without
+duplicating the local speaker or pronunciation data. Mini can also run
+without the full Mana download. Keep the private profile installed.
+The Mini controls in Ravi tuning apply only to Mini.
+
 Use **Settings → Persian voice tuning → Pokka · Ravi tuning** to adjust
 the warning pause and the pitch and length checks. Ravi reviews a sentence
 before playing it, so playback can take longer to start. The checks run

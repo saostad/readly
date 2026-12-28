@@ -69,6 +69,8 @@ data class VoicePack(
     val archiveUrl: String? = null,
     val about: String? = null,
     val basePackId: String? = null,
+    /** Only the named local profile is shared, never its full-size model dependency. */
+    val profileId: String? = null,
 ) {
     /**
      * Download URL: [fileUrl] for single-file packs, then [archiveUrl] for
@@ -325,6 +327,24 @@ object VoiceCatalog {
             sampleRes = 0,
             lang = "fa",
             basePackId = "pokka-mana",
+        ),
+        VoicePack(
+            id = "pokka-ravi-mini",
+            displayName = "Pokka",
+            variant = "Ravi Mini",
+            voiceName = null,
+            family = VoiceFamily.POKKA,
+            archive = "",
+            sizeBytes = models.getJSONObject("pokka-ravi-mini").getLong("size"),
+            sha256 = models.getJSONObject("pokka-ravi-mini").getString("sha256"),
+            topDir = modelDir("pokka-ravi-mini"),
+            modelFile = "model.safetensors",
+            speakers = listOf("Ravi Mini"),
+            rtfNote = "Persian · Ravi Mini",
+            sampleRes = 0,
+            lang = "fa",
+            fileUrl = models.getJSONObject("pokka-ravi-mini").getString("url"),
+            profileId = "pokka-ravi",
         ),
         VoicePack(
             id = "tiny-ava-v2-dariush-neural",
@@ -630,7 +650,7 @@ object VoiceCatalog {
 
     /** A two-part voice label already uses the second slot for its variant. */
     fun segmentLabel(variant: String, sizeMb: Int): String =
-        if (sizeMb == 0 || '·' in variant) variant else "$variant · $sizeMb MB"
+        if (sizeMb == 0 || '·' in variant || ' ' in variant) variant else "$variant · $sizeMb MB"
 
     /** Piper Size segment: `"Full · 67 MB"` or `"Compact · 21 MB"`. */
     fun sizeLabel(compact: Boolean, sizeMb: Int): String =

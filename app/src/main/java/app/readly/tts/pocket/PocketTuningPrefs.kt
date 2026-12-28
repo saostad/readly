@@ -22,6 +22,11 @@ object PocketTuningPrefs {
     fun load(values: Map<String, Any?>): PocketTuningLoad {
         val defaults = PocketTuning()
         val candidate = PocketTuning(
+            mini = RaviMiniTuning(
+                temperature = floatValue(values, ReaderService.KEY_RAVI_MINI_TEMPERATURE, defaults.mini.temperature),
+                seed = intValue(values, ReaderService.KEY_RAVI_MINI_SEED, defaults.mini.seed),
+                stride = intValue(values, ReaderService.KEY_RAVI_MINI_STRIDE, defaults.mini.stride),
+            ),
             ravi = RaviTuning(
                 advicePauseMs = intValue(values, ReaderService.KEY_RAVI_ADVICE_PAUSE_MS, defaults.ravi.advicePauseMs),
                 pitchHz = intValue(values, ReaderService.KEY_RAVI_PITCH_HZ, defaults.ravi.pitchHz),
@@ -63,6 +68,9 @@ object PocketTuningPrefs {
         ReaderService.KEY_RAVI_PERIODICITY to tuning.ravi.periodicity,
         ReaderService.KEY_RAVI_VOICED to tuning.ravi.voiced,
         ReaderService.KEY_RAVI_ATTEMPTS to tuning.ravi.attempts,
+        ReaderService.KEY_RAVI_MINI_TEMPERATURE to tuning.mini.temperature,
+        ReaderService.KEY_RAVI_MINI_SEED to tuning.mini.seed,
+        ReaderService.KEY_RAVI_MINI_STRIDE to tuning.mini.stride,
         ReaderService.KEY_RAVI_MS_PER_CHAR to tuning.ravi.msPerChar,
         ReaderService.KEY_POCKET_NOISE_DB to tuning.noiseDb,
         ReaderService.KEY_POCKET_NOISE_FLOOR_DB to tuning.noiseFloorDb,
@@ -88,9 +96,13 @@ object PocketTuningPrefs {
         val mixChanged = built.noiseDb != current.noiseDb ||
             built.noiseFloorDb != current.noiseFloorDb || built.presenceDb != current.presenceDb
         return when (family) {
-            VoiceFamily.POCKET -> built.copy(ravi = current.ravi) != current
+            VoiceFamily.POCKET -> built.copy(ravi = current.ravi, mini = current.mini) != current
             VoiceFamily.TINY_AVA -> mixChanged
-            VoiceFamily.POKKA -> packId == "pokka-ravi" && (built.ravi != current.ravi || mixChanged)
+            VoiceFamily.POKKA -> when (packId) {
+                "pokka-ravi-mini" -> built.mini != current.mini || built.ravi != current.ravi || mixChanged
+                "pokka-ravi" -> built.ravi != current.ravi || mixChanged
+                else -> false
+            }
             else -> false
         }
     }

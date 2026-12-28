@@ -403,6 +403,18 @@ class SettingsActivity : Activity() {
         })
         box.addView(raviBox)
         val raviFields = listOf(
+            Field(ReaderService.KEY_RAVI_MINI_TEMPERATURE, R.string.ravi_mini_temperature_label, R.string.ravi_mini_temperature_help,
+                true, { it.mini.temperature.toString() }) { t, s ->
+                s.toFloatOrNull()?.let { t.copy(mini = t.mini.copy(temperature = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_MINI_SEED, R.string.ravi_mini_seed_label, R.string.ravi_mini_seed_help,
+                false, { it.mini.seed.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(mini = t.mini.copy(seed = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_MINI_STRIDE, R.string.ravi_mini_stride_label, R.string.ravi_mini_stride_help,
+                false, { it.mini.stride.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(mini = t.mini.copy(stride = it)) }
+            },
             Field(ReaderService.KEY_RAVI_ADVICE_PAUSE_MS, R.string.ravi_advice_pause_ms_label, R.string.ravi_advice_pause_ms_help,
                 false, { it.ravi.advicePauseMs.toString() }) { t, s ->
                 s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(advicePauseMs = it)) }

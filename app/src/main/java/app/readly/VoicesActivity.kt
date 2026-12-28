@@ -440,7 +440,9 @@ class VoicesActivity : Activity(), InstallTask.Listener {
          * control).
          */
         fun chipPacks(): List<VoicePack> {
-            val packs = VoiceCatalog.packsFor(info.family).filter { it.downloadable || isInstalled(it) }
+            val packs = VoiceCatalog.packsFor(info.family).filter {
+                (it.downloadable && VoiceModelStore.profileReady(voicesDir(), it)) || isInstalled(it)
+            }
             return if (info.family == VoiceFamily.PIPER) {
                 packs.filter { it.lang == piperLang && it.voiceName == piperVoice }
             } else {
@@ -972,7 +974,7 @@ class VoicesActivity : Activity(), InstallTask.Listener {
                 },
             )
             val langUse = langAssignment(pack)
-            if (pack.id == activeId) {
+            if (pack.id == activeId || installed.any { it.profileId == pack.id }) {
                 row.addView(
                     TextView(this, null, 0, R.style.Small).apply {
                         setText(R.string.storage_in_use)
