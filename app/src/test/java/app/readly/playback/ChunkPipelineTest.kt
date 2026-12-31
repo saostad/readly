@@ -381,9 +381,9 @@ class ChunkPipelineTest {
     }
 
     @Test
-    fun pipeline_underrun_reportsAwaitedIndexOncePerGap() {
+    fun pipeline_underrun_reportsAwaitedIndexAndRefillsOncePerGap() {
         val sink = FakeSink()
-        val underruns = Collections.synchronizedList(mutableListOf<Int>())
+        val events = Collections.synchronizedList(mutableListOf<String>())
         val finished = CountDownLatch(1)
         val pipeline = ChunkPipeline(
             chunks = chunks(3),
@@ -397,17 +397,23 @@ class ChunkPipelineTest {
                 emit(samples(50))
             },
             sink = sink,
-            onChunkStarted = {},
+            reserveMs = 50,
+            onChunkStarted = { events.add("chunk:$it") },
             onFinished = { finished.countDown() },
             onError = { throw AssertionError("unexpected error", it) },
-            onUnderrun = { underruns.add(it) },
+            onUnderrun = { events.add("gap:$it") },
+            onRefilled = { events.add("ready") },
         )
         try {
             pipeline.start()
             assertTrue(finished.await(TIMEOUT_S, TimeUnit.SECONDS))
-            // One gap before chunk 1 and one before chunk 2; the initial fill
-            // before chunk 0 is buffering, not an underrun.
-            assertEquals(listOf(1, 2), underruns)
+            // Each gap clears before its sentence starts. Initial buffering
+            // must never trigger either callback.
+            assertEquals(
+                listOf("chunk:0", "gap:1", "ready", "chunk:1", "gap:2", "ready", "chunk:2"),
+                events,
+            )
+            assertEquals(150, sink.totalSamples())
         } finally {
             pipeline.stop()
         }
