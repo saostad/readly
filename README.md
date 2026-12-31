@@ -130,12 +130,15 @@ playback). It applies on the next reading. The reserve uses the existing
 bounded audio queue. When the queue and the phone's output buffer both run
 dry, the player shows **Preparing more audio**.
 
-**Pokka CPU worker limit** caps the shared worker pool for Ravi, Ravi Mini
-and Mana. The default of five leaves room for playback when Android moves
-the app into the background. On smaller phones Readly uses fewer workers.
-A change takes effect after the app process restarts. These two controls
-are in **Pokka · Ravi tuning** and leave the selected voice, pronunciation,
-speed and quality checks intact.
+**Pokka CPU worker limit** defaults to **Auto** for Ravi, Ravi Mini and Mana.
+At the first Pokka load in each app process, Readly checks which CPUs Android
+allows the speech thread to use. It estimates how many full-speed cores their
+combined capacity represents and leaves a core for playback when possible.
+If Android hides the capacity data, Readly reports that it used the available
+core count. The native engine shares one worker pool until the process exits.
+In **Pokka · Ravi tuning**, you can enter a lower cap or clear the field to
+return to Auto. Changes take effect after restarting Readly. These controls
+leave the voice, pronunciation, speed and quality checks intact.
 
 Inside Persian sentences, English words are read in the selected Persian voice.
 The included pronunciation list and 124,075 offline [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690)

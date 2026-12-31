@@ -404,8 +404,8 @@ class SettingsActivity : Activity() {
         box.addView(raviBox)
         val raviFields = listOf(
             Field(ReaderService.KEY_POKKA_WORKERS, R.string.pokka_workers_label, R.string.pokka_workers_help,
-                false, { it.performance.maxWorkers.toString() }) { t, s ->
-                s.toIntOrNull()?.let { t.copy(performance = t.performance.copy(maxWorkers = it)) }
+                false, { it.performance.maxWorkers.takeIf { n -> n != 0 }?.toString().orEmpty() }) { t, s ->
+                s.ifBlank { "0" }.toIntOrNull()?.let { t.copy(performance = t.performance.copy(maxWorkers = it)) }
             },
             Field(ReaderService.KEY_RAVI_BUFFER_MS, R.string.ravi_buffer_label, R.string.ravi_buffer_help,
                 false, { it.performance.raviBufferMs.toString() }) { t, s ->
@@ -498,6 +498,7 @@ class SettingsActivity : Activity() {
                 visibility = View.GONE
             }
             val edit = EditText(this, null, 0, R.style.BoxEdit).apply {
+                if (f.key == ReaderService.KEY_POKKA_WORKERS) setHint(R.string.pokka_workers_auto)
                 inputType = if (f.isFloat) {
                     InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
                 } else {

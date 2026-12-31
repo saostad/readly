@@ -141,7 +141,9 @@
     <string name="persian_approximate_notice">Some English words were read with an approximate Persian pronunciation.</string>
     <string name="persian_skipped_notice">Some text was skipped: the Persian voice can only read Persian and English letters.</string>
     <string name="pokka_workers_label">Pokka CPU worker limit</string>
-    <string name="pokka_workers_help">1–8, default 5. Applies to all Pokka voices after a full app restart.</string>
+    <string name="pokka_workers_auto">Auto</string>
+    <string name="pokka_workers_help">Leave blank to match this phone or enter a lower limit (1–64). Changes apply after restarting Readly.</string>
+    <string name="pokka_cpu_limited">CPU details unavailable. Readly is sizing the voice engine by core count.</string>
     <string name="ravi_buffer_label">Ravi playback buffer (ms)</string>
     <string name="ravi_buffer_help">0–10000, default 3000. A larger reserve can smooth gaps but may delay the start. Set to 0 for immediate playback.</string>
     <string name="ravi_expand">Pokka · Ravi tuning</string>

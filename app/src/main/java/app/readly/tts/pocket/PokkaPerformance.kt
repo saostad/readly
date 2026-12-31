@@ -6,17 +6,23 @@ import android.util.Log
 /** Pokka uses one process-wide pool for all three voices. The caller participates
  * in every job. Leave a CPU available for playback and the system when possible. */
 data class PokkaPerformance(
-    val maxWorkers: Int = 5,
+    val maxWorkers: Int = 0,
     val raviBufferMs: Int = 3000,
 ) {
+    companion object {
+        // pokka-core's desired_workers clamps RAYON_NUM_THREADS to 64.
+        private const val NATIVE_MAX = 64
+    }
+
     fun validate() {
-        require(maxWorkers in 1..8) { "Choose 1–8 Pokka workers." }
+        require(maxWorkers in 0..NATIVE_MAX) { "Choose 1–$NATIVE_MAX workers or clear the limit for Auto." }
         require(raviBufferMs in 0..10000) { "Choose a Ravi buffer between 0 and 10000 ms." }
     }
 
-    fun workers(available: Int): Int {
+    fun workers(available: Int, equivalentCores: Int = available): Int {
         validate()
-        return minOf(maxWorkers, (available - 1).coerceAtLeast(1))
+        val limit = if (maxWorkers == 0) NATIVE_MAX else maxWorkers
+        return minOf(limit, available - 1, equivalentCores).coerceAtLeast(1)
     }
 
     /**
@@ -24,11 +30,10 @@ data class PokkaPerformance(
      * Only the serialized owner thread initializes engines. Restore the process
      * environment before another engine (particularly Phonon) can initialize.
      */
-    internal fun <T> withWorkers(block: () -> T): T {
+    internal fun <T> withWorkers(cpu: PokkaCpu, block: () -> T): T {
         val key = "RAYON_NUM_THREADS"
         val previous = Os.getenv(key)
-        val available = Runtime.getRuntime().availableProcessors()
-        val count = workers(available)
+        val count = workers(cpu.available, cpu.equivalentCores)
         fun set(value: String?) {
             try {
                 if (value == null) Os.unsetenv(key) else Os.setenv(key, value, true)
@@ -39,7 +44,8 @@ data class PokkaPerformance(
         }
         set(count.toString())
         try {
-            Log.i("Readly", "Pokka CPU pool workers=$count available=$available")
+            Log.i("Readly", "Pokka CPU pool workers=$count available=${cpu.available} " +
+                "equivalent=${cpu.equivalentCores} auto=${maxWorkers == 0}")
             return block()
         } finally {
             set(previous)

@@ -22,7 +22,8 @@ class PocketTuningPrefsTest {
     fun schedulingAndBufferSettingsLeaveVoiceAndQualitySettingsUntouched() {
         val initial = PocketTuning()
         val policy = initial.performance
-        assertEquals(5, policy.workers(7))
+        assertEquals(0, policy.maxWorkers)
+        assertEquals(6, policy.workers(7))
         assertEquals(5, policy.workers(6))
         assertEquals(3, policy.workers(4))
         assertEquals(1, policy.workers(1))
@@ -34,7 +35,7 @@ class PocketTuningPrefsTest {
         assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, changed, "pokka-ravi"))
         assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POCKET, initial, changed))
         for ((key, value) in listOf(
-            ReaderService.KEY_POKKA_WORKERS to 0, ReaderService.KEY_POKKA_WORKERS to 9,
+            ReaderService.KEY_POKKA_WORKERS to -1, ReaderService.KEY_POKKA_WORKERS to 65,
             ReaderService.KEY_RAVI_BUFFER_MS to -1, ReaderService.KEY_RAVI_BUFFER_MS to 10001,
         )) {
             assertTrue(PocketTuningPrefs.load(mapOf(key to value)).invalidReason != null)

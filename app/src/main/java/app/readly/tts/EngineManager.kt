@@ -6,12 +6,15 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
+import app.readly.R
 import app.readly.model.VoiceCatalog
 import app.readly.model.VoiceFamily
 import app.readly.model.VoiceModelStore
 import app.readly.playback.ReaderService
 import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTuningPrefs
+import app.readly.tts.pocket.PokkaCpu
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -45,6 +48,17 @@ class EngineManager(appContext: Context) {
     private val ttsThread = HandlerThread("readly-tts").also { it.start() }
     private val ttsHandler = Handler(ttsThread.looper)
     private var pokkaPoolConfigured = false
+    // The native pool is process-wide. Probe once on readly-tts, never on the UI thread.
+    private val pokkaCpu by lazy {
+        PokkaCpu.detect(Runtime.getRuntime().availableProcessors()) { source, error ->
+            val message = "fallback=true attempted=pokka_cpu_$source " +
+                "reason=${error?.javaClass?.simpleName ?: "unavailable"} taken=core_count"
+            if (error == null) Log.w("Readly", message) else Log.e("Readly", message, error)
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(app, R.string.pokka_cpu_limited, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private data class EngineSlot(val engine: SpeechEngine, val rate: Int)
 
@@ -191,7 +205,7 @@ class EngineManager(appContext: Context) {
         if (pokkaPoolConfigured || VoiceCatalog.byId(packId)?.family != VoiceFamily.POKKA) {
             return block(engineFor(packId, tuning))
         }
-        return tuning.performance.withWorkers {
+        return tuning.performance.withWorkers(pokkaCpu) {
             block(engineFor(packId, tuning)).also { if (generated(it)) pokkaPoolConfigured = true }
         }
     }
