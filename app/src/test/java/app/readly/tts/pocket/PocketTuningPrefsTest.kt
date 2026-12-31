@@ -95,6 +95,24 @@ class PocketTuningPrefsTest {
     }
 
     @Test
+    fun ezafeConfidenceIsBoundedAndOnlyRefreshesTheRaviVoices() {
+        val defaults = PocketTuning()
+        assertEquals(94, defaults.ravi.ezafeConfidence)
+        for (level in listOf(80, 99)) {
+            val tuning = defaults.copy(ravi = defaults.ravi.copy(ezafeConfidence = level))
+            assertEquals(tuning, PocketTuningPrefs.load(PocketTuningPrefs.values(tuning)).tuning)
+            for (pack in listOf("pokka-ravi", "pokka-ravi-mini")) {
+                assertTrue(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, defaults, tuning, pack))
+            }
+            assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, defaults, tuning, "pokka-mana"))
+        }
+        for (level in listOf(79, 100)) {
+            val result = PocketTuningPrefs.load(mapOf(ReaderService.KEY_RAVI_EZAFE_CONFIDENCE to level))
+            assertTrue(result.invalidReason!!.contains("ravi_ezafe_confidence"))
+        }
+    }
+
+    @Test
     fun miniUsesRaviChecksAndItsOwnSampler() {
         val built = PocketTuning()
         val changed = built.copy(mini = RaviMiniTuning(0.4f, 88, 3))

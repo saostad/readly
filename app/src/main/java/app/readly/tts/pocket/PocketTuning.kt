@@ -70,6 +70,7 @@ data class RaviTuning(
     val voiced: Int = 32,
     val attempts: Int = 3,
     val msPerChar: Int = 215,
+    val ezafeConfidence: Int = 94,
 ) {
     fun validate() {
         require(advicePauseMs in 100..700) { "pocket.ravi_advice_pause_ms must be between 100 and 700" }
@@ -78,6 +79,7 @@ data class RaviTuning(
         require(periodicity in 20..85) { "pocket.ravi_periodicity must be between 20 and 85" }
         require(voiced in 10..90) { "pocket.ravi_voiced must be between 10 and 90" }
         require(attempts in 1..3) { "pocket.ravi_attempts must be between 1 and 3" }
+        require(ezafeConfidence in 80..99) { "pocket.ravi_ezafe_confidence must be between 80 and 99" }
         require(msPerChar in 100..600) { "pocket.ravi_ms_per_char must be between 100 and 600" }
     }
 }

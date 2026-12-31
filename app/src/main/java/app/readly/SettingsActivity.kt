@@ -403,6 +403,10 @@ class SettingsActivity : Activity() {
         })
         box.addView(raviBox)
         val raviFields = listOf(
+            Field(ReaderService.KEY_RAVI_EZAFE_CONFIDENCE, R.string.ravi_ezafe_label, R.string.ravi_ezafe_help,
+                false, { it.ravi.ezafeConfidence.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(ezafeConfidence = it)) }
+            },
             Field(ReaderService.KEY_RAVI_MINI_TEMPERATURE, R.string.ravi_mini_temperature_label, R.string.ravi_mini_temperature_help,
                 true, { it.mini.temperature.toString() }) { t, s ->
                 s.toFloatOrNull()?.let { t.copy(mini = t.mini.copy(temperature = it)) }

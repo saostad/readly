@@ -148,6 +148,8 @@
     <string name="ravi_mini_seed_help">Initial value for each sentence. Use a nonnegative integer. Default 2177.</string>
     <string name="ravi_mini_stride_label">Mini retry step</string>
     <string name="ravi_mini_stride_help">Increase the seed by this amount after a rejected take. Minimum and default 1.</string>
+    <string name="ravi_ezafe_label" formatted="false">Ezafe confidence (%)</string>
+    <string name="ravi_ezafe_help">Raise to add fewer linking vowels. Lower if you hear missing ones. 80–99, default 94.</string>
     <string name="ravi_advice_pause_ms_label" formatted="false">Pause after warnings (ms)</string>
     <string name="ravi_advice_pause_ms_help">Keep advice separate from the warning. 100–700, default 360.</string>
     <string name="ravi_pitch_hz_label" formatted="false">Sustained pitch limit (Hz)</string>

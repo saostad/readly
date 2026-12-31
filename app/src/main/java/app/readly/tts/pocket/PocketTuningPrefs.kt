@@ -28,6 +28,7 @@ object PocketTuningPrefs {
                 stride = intValue(values, ReaderService.KEY_RAVI_MINI_STRIDE, defaults.mini.stride),
             ),
             ravi = RaviTuning(
+                ezafeConfidence = intValue(values, ReaderService.KEY_RAVI_EZAFE_CONFIDENCE, defaults.ravi.ezafeConfidence),
                 advicePauseMs = intValue(values, ReaderService.KEY_RAVI_ADVICE_PAUSE_MS, defaults.ravi.advicePauseMs),
                 pitchHz = intValue(values, ReaderService.KEY_RAVI_PITCH_HZ, defaults.ravi.pitchHz),
                 pitchMs = intValue(values, ReaderService.KEY_RAVI_PITCH_MS, defaults.ravi.pitchMs),
@@ -62,6 +63,7 @@ object PocketTuningPrefs {
 
     /** Every stored value for [tuning], keyed for `SharedPreferences`. */
     fun values(tuning: PocketTuning): Map<String, Any> = mapOf(
+        ReaderService.KEY_RAVI_EZAFE_CONFIDENCE to tuning.ravi.ezafeConfidence,
         ReaderService.KEY_RAVI_ADVICE_PAUSE_MS to tuning.ravi.advicePauseMs,
         ReaderService.KEY_RAVI_PITCH_HZ to tuning.ravi.pitchHz,
         ReaderService.KEY_RAVI_PITCH_MS to tuning.ravi.pitchMs,

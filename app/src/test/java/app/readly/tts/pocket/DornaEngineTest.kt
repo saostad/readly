@@ -19,6 +19,7 @@ class DornaEngineTest {
                 assertEquals(3, family)
                 val options = org.json.JSONObject(tuning)
                 assertEquals(360, options.getInt("ravi_advice_pause_ms"))
+                assertEquals(94, options.getInt("ravi_ezafe_confidence"))
                 assertEquals(180, options.getInt("ravi_pitch_hz"))
                 assertEquals(3, options.getInt("ravi_attempts"))
                 assertEquals(2177, options.getInt("ravi_mini_seed"))

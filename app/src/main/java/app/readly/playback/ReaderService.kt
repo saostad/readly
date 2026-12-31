@@ -241,6 +241,7 @@ class ReaderService : MediaBrowserService() {
         const val KEY_POCKET_PITCH_CEILING_HZ = "pocketPitchCeilingHz"
         const val KEY_POCKET_VOICING_THRESHOLD = "pocketVoicingThreshold"
         const val KEY_RAVI_ADVICE_PAUSE_MS = "raviAdvicePauseMs"
+        const val KEY_RAVI_EZAFE_CONFIDENCE = "raviEzafeConfidence"
         const val KEY_RAVI_PITCH_HZ = "raviPitchHz"
         const val KEY_RAVI_PITCH_MS = "raviPitchMs"
         const val KEY_RAVI_PERIODICITY = "raviPeriodicity"

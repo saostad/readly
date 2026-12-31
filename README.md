@@ -116,7 +116,9 @@ without the full Mana download. Keep the private profile installed.
 The Mini controls in Ravi tuning apply only to Mini.
 
 Use **Settings → Persian voice tuning → Pokka · Ravi tuning** to adjust
-the warning pause and the pitch and length checks. Ravi reviews a sentence
+the warning pause, pitch and length checks, and ezafe confidence. The default
+confidence of 94 applies to Ravi and Ravi Mini. Increase it to add fewer linking
+vowels, or lower it to mark more word pairs. This setting accepts 80–99. Ravi reviews a sentence
 before playing it, so playback can take longer to start. The checks run
 on the device and leave the displayed text unchanged.
 
