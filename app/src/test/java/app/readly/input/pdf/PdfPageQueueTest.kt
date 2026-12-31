@@ -50,6 +50,22 @@ class PdfPageQueueTest {
         assertEquals(1, book.releases)
     }
 
+    @Test fun matchingFooterAloneDoesNotCountAsAReadablePage() {
+        val loads = mutableListOf<Int>()
+        val queue = PdfPageQueue(440, Executor { it.run() }, { page, _ ->
+            loads += page
+            val text = if (page == 13) "۱۳" else "Chapter text. 14"
+            PdfPageDraft(page - 1, text, PdfPageSource.OCR, "test", null)
+        }, {}, { throw it }, { throw it })
+        queue.use {
+            it.request(13, false, {}) { result ->
+                assertEquals(13, result!!.page)
+                assertEquals("Chapter text.", result.text)
+            }
+        }
+        assertEquals(listOf(13, 14), loads)
+    }
+
     @Test fun jumpingStartsAtTheRequestedPageAndTheLastPageNeverLooksAhead() {
         val book = Book()
         book.request(439)

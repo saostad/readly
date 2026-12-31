@@ -1000,6 +1000,13 @@ class SettingsActivity : Activity() {
         SettingsWidgets.addDividedRow(
             ocrCard,
             SettingsWidgets.switchRow(
+                this, "Skip PDF page numbers", "Omit footers that match the current page",
+                prefs.getBoolean(PdfFiles.KEY_SKIP_PAGE_NUMBERS, PdfFiles.DEFAULT_SKIP_PAGE_NUMBERS),
+            ) { checked -> prefs.edit().putBoolean(PdfFiles.KEY_SKIP_PAGE_NUMBERS, checked).apply() },
+        )
+        SettingsWidgets.addDividedRow(
+            ocrCard,
+            SettingsWidgets.switchRow(
                 this, "Prepare the next PDF page", "Read one page ahead during playback",
                 prefs.getBoolean(PdfFiles.KEY_READ_AHEAD, PdfFiles.DEFAULT_READ_AHEAD),
             ) { checked -> prefs.edit().putBoolean(PdfFiles.KEY_READ_AHEAD, checked).apply() },

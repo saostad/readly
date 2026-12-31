@@ -12,6 +12,8 @@ object PdfFiles {
     const val KEY_MAX_MB = "pdfMaxFileMb"
     const val KEY_MAX_CHARS = "pdfMaxTextChars"
     const val KEY_EMPTY_PAGES = "pdfMaxEmptyPages"
+    const val KEY_SKIP_PAGE_NUMBERS = "pdfSkipPageNumbers"
+    const val DEFAULT_SKIP_PAGE_NUMBERS = true
     const val KEY_READ_AHEAD = "pdfReadAhead"
     const val DEFAULT_READ_AHEAD = true
     const val KEY_OCR_ENABLED = "pdfOcrEnabled"

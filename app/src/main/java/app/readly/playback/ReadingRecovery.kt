@@ -7,11 +7,15 @@ import app.readly.tts.pocket.PersianVoiceError
  * Replaying the whole sentence could repeat audio already sent to the speaker.
  * Keep configuration, runtime and device errors fatal.
  */
-internal inline fun readSentence(synthesize: () -> Unit, onRejected: (PersianVoiceError) -> Unit) {
+internal inline fun readSentence(
+    synthesize: () -> Unit,
+    onRejected: (PersianVoiceError) -> Unit,
+    pdf: Boolean = false,
+) {
     try {
         synthesize()
     } catch (error: PersianVoiceError) {
-        if (!error.unstableTake) throw error
+        if (!error.unstableTake && !(pdf && error.sentenceFailure)) throw error
         onRejected(error)
     }
 }

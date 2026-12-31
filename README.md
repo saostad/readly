@@ -205,6 +205,13 @@ to cancel background work. To load pages only when you reach them, turn off
 estimates refer to the current page. Reopen a book from **Library → Documents**
 to resume at the saved page and sentence. Search covers pages already processed.
 
+Readly skips a trailing number that matches the PDF page when it appears on
+its own line or after a sentence. The saved text stays intact. Turn off
+**Skip PDF page numbers** in **Documents & OCR** to hear those numbers.
+If a Persian voice cannot finish a sentence, Readly shows its page and
+sentence number and continues with the next sentence or page. Voice setup
+and device errors still stop playback.
+
 Selectable-text PDFs use their text layer. Scanned pages are recognized on the
 phone with Tesseract OCR; English and Persian models are bundled, so OCR needs no
 upload, account, or separate download. Readly shows which pages used OCR and warns

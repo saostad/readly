@@ -12,6 +12,7 @@ internal class PdfPageQueue(
     private val onError: (Exception) -> Unit,
     private val onBackgroundError: (Exception) -> Unit,
     private val maxEmptyPages: Int = PdfLimits().maxEmptyPages,
+    private val skipPageNumbers: Boolean = PdfFiles.DEFAULT_SKIP_PAGE_NUMBERS,
 ) : AutoCloseable {
     @Volatile private var closed = false
     private val generation = AtomicInteger()
@@ -36,7 +37,7 @@ internal class PdfPageQueue(
     }
 
     /** Only an explicit demand may skip blanks. A speculative blank never starts another scan. */
-    fun request(page: Int, backwards: Boolean, loading: (Int) -> Unit, ready: (PdfPageDraft?) -> Unit) {
+    fun request(page: Int, backwards: Boolean, loading: (Int) -> Unit, ready: (PdfPlaybackPage?) -> Unit) {
         require(page in 1..count)
         worker.execute {
             try {
@@ -46,7 +47,8 @@ internal class PdfPageQueue(
                     val cached = ahead?.takeIf { it.page + 1 == number }
                     ahead = null
                     if (cached == null) loading(number)
-                    val result = cached ?: load(number) { closed }
+                    val draft = cached ?: load(number) { closed }
+                    val result = PdfPlaybackPage(draft, skipPageNumbers)
                     if (closed) return@execute
                     if (PdfText.hasReadableText(result.text)) {
                         ready(result)

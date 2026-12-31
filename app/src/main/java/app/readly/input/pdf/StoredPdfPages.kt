@@ -39,7 +39,7 @@ internal class StoredPdfPages(
         if (stopped()) throw java.util.concurrent.CancellationException()
         Log.i("Readly", "PDF prepared page=$page source=${draft.source}")
         if (!ocr.enabled && !PdfText.hasReadableText(draft.text)) return draft
-        store.savePage(id, draft, limits, replaceEmptyLayer = placeholder)
+        store.savePage(id, PdfPlaybackPage.preserveFooterBreak(draft), limits, replaceEmptyLayer = placeholder)
     }
 
     override fun close() {

@@ -13,6 +13,7 @@ internal class PersianVoiceError(
     action: String,
     cause: Throwable? = null,
     val unstableTake: Boolean = false,
+    val sentenceFailure: Boolean = unstableTake,
 ) : IOException("$summary. $action", cause)
 
 private const val UPDATE = "Update Readly."
@@ -66,10 +67,10 @@ internal fun dornaFailure(code: Int, voice: String, operation: String): PersianV
     -2 -> PersianVoiceError("$voice model file is missing", "Download the voice in Readly.")
     -3 -> PersianVoiceError("$voice could not start ONNX Runtime", UPDATE)
     -4 -> PersianVoiceError("$voice could not open its model", "Check the voice download.")
-    -5 -> PersianVoiceError("Persian pronunciation failed", "Check the sentence and its spacing.")
+    -5 -> PersianVoiceError("Persian pronunciation failed", "Check the sentence and its spacing.", sentenceFailure = operation == "synthesis")
     -6 -> PersianVoiceError("$voice could not process the voice data", UPDATE)
     -10 -> PersianVoiceError("$voice could not keep a stable reading", "Check Ravi settings or shorten the sentence.", unstableTake = operation == "synthesis")
-    -7 -> PersianVoiceError("$voice returned no audio", "Check the text.")
+    -7 -> PersianVoiceError("$voice returned no audio", "Check the text.", sentenceFailure = operation == "synthesis")
     -8 -> PersianVoiceError("Persian speech data is incompatible", "Check for updates in Pocket settings.")
     else -> PersianVoiceError("$voice failed during $operation (Dorna $code)", "Restart Readly.")
 }

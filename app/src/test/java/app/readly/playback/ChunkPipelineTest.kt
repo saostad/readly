@@ -101,6 +101,28 @@ class ChunkPipelineTest {
     }
 
     @Test
+    fun pdfOnlyRecoversSentenceErrorsDuringSynthesis() {
+        for (code in listOf(-10, -7, -5)) {
+            val failure = dornaFailure(code, "Ravi", "synthesis")
+            var reported = false
+            readSentence({ throw failure }, { reported = it === failure }, pdf = true)
+            assertTrue(reported)
+            for (operation in listOf("startup", "preparation", "shutdown")) {
+                org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+                    readSentence({ throw dornaFailure(code, "Ravi", operation) }, { failRecovery() }, pdf = true)
+                }
+            }
+        }
+        for (code in listOf(-1, -2, -3, -4, -6, -8, -9)) {
+            org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+                readSentence({ throw dornaFailure(code, "Ravi", "synthesis") }, { failRecovery() }, pdf = true)
+            }
+        }
+    }
+
+    private fun failRecovery(): Nothing = throw AssertionError("Unexpected sentence recovery")
+
+    @Test
     fun missingModelStillStopsTheReader() {
         val failure = dornaFailure(-2, "Ravi", "startup")
         val actual = org.junit.Assert.assertThrows(java.io.IOException::class.java) {

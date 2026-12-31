@@ -1530,6 +1530,8 @@ class ReaderService : MediaBrowserService() {
     private inner class PdfReading(val item: PdfImportStore.Import) {
         var page = 0
         var sentence = 0
+        var removedFooter = false
+        @Volatile var lastWarning: String? = null
         var announcedOcr = false
         var toastNotice = true
         @Volatile var waitingFor = 0
@@ -1538,6 +1540,8 @@ class ReaderService : MediaBrowserService() {
         }
         val pages = PdfPageQueue(item.pageCount, pdfExecutor, source::load, source::close,
             maxEmptyPages = PdfFiles.limits(this@ReaderService).maxEmptyPages,
+            skipPageNumbers = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(PdfFiles.KEY_SKIP_PAGE_NUMBERS, PdfFiles.DEFAULT_SKIP_PAGE_NUMBERS),
             onError = { error ->
                 if (!destroyed) executeRead("PDF_ERROR") {
                     if (pdf === this) pagesFailed(error)
@@ -1592,6 +1596,8 @@ class ReaderService : MediaBrowserService() {
                             return@executeRead
                         }
                         page = draft.page + 1
+                        removedFooter = draft.removedFooter
+                        if (removedFooter) Log.i("Readly", "PDF omitted matching footer page=$page")
                         sentence = if (backwards) Int.MAX_VALUE else if (page == number) index else 0
                         val notes = mutableListOf<String>()
                         if (page != number) {
@@ -1603,7 +1609,6 @@ class ReaderService : MediaBrowserService() {
                             announcedOcr = true
                             notes += "Page $page uses on-device OCR. Recognition may contain errors."
                         }
-                        if (sentence in 1 until Int.MAX_VALUE) notes += "Resuming on page $page, sentence ${sentence + 1}."
                         currentHost = ""
                         currentSourceUrl = "document:${item.id}"
                         Log.i("Readly", "PDF playback page=$page total=${item.pageCount}")
@@ -1978,7 +1983,18 @@ class ReaderService : MediaBrowserService() {
         if (session != null) {
             activeDocumentId = documentId
             docTotalPages = session.item.pageCount
+            // An older version may have stopped on the now-omitted last chunk.
+            // Move past that footer instead of repeating the last sentence of prose.
+            if (session.removedFooter && session.sentence == body.size && session.page < docTotalPages) {
+                Log.i("Readly", "PDF resume past footer page=${session.page}")
+                session.request(session.page + 1, advancing = true)
+                onRequestDone()
+                return
+            }
             startIndex = session.sentence.coerceIn(body.indices)
+            if (session.sentence in 1 until Int.MAX_VALUE) {
+                resumeNotice = "Resuming on page ${session.page}, sentence ${startIndex + 1}."
+            }
             var offset = 0
             docLocations = body.mapIndexed { index, chunk ->
                 app.readly.input.pdf.PdfChunkLocation(index, session.page, index, offset).also { offset += chunk.text.length }
@@ -2032,11 +2048,14 @@ class ReaderService : MediaBrowserService() {
         currentDocumentId = activeDocumentId
         currentDocumentLocations = docLocations
         currentDocumentTotalPages = docTotalPages
+        val previousWarning = session?.lastWarning
+        session?.lastWarning = null
+        val combinedNotice = listOfNotNull(previousWarning, notice, resumeNotice).joinToString(" ").ifBlank { null }
+        if (session != null) ReaderState.update { it.copy(notice = combinedNotice) }
         startPipeline(intro + body, title, startIndex, docPack, lang, onRequestDone)
-        val combinedNotice = listOfNotNull(notice, resumeNotice).joinToString(" ").ifBlank { null }
         if (!combinedNotice.isNullOrBlank()) {
-            ReaderState.update { it.copy(notice = combinedNotice) }
-            if (session == null || session.toastNotice) {
+            if (session == null) ReaderState.update { it.copy(notice = combinedNotice) }
+            if (session == null || (session.toastNotice && previousWarning == null)) {
                 mainHandler.post { Toast.makeText(this, combinedNotice, Toast.LENGTH_LONG).show() }
             }
         }
@@ -3098,6 +3117,7 @@ class ReaderService : MediaBrowserService() {
             sampleRate = rate,
             synth = { index, isStopped, emit ->
                 readSentence(
+                    pdf = docTotalPages > 0,
                     synthesize = {
                         val text = chunks[index].text
                         val next = chunks.getOrNull(index + 1)?.text
@@ -3115,9 +3135,16 @@ class ReaderService : MediaBrowserService() {
                     },
                     onRejected = { error ->
                         if (!isStopped()) {
-                            incomplete.add(index)
-                            Log.e("Readly", "fallback: true, attempted=ravi_synthesis, reason=unstable_take, taken=continue_reading, sentence=$index", error)
-                            val message = getString(R.string.ravi_incomplete_sentence, index + 1)
+                            val location = docLocations.getOrNull(index)?.takeIf { docTotalPages > 0 }
+                            val message = if (location != null) {
+                                getString(R.string.pdf_incomplete_sentence, location.page, location.pageSentenceIndex + 1)
+                                    .also { session?.lastWarning = it }
+                            } else {
+                                incomplete.add(index)
+                                getString(R.string.ravi_incomplete_sentence, index + 1)
+                            }
+                            Log.e("Readly", "fallback=true attempted=synthesis reason=sentence_failure taken=continue_reading " +
+                                "page=${location?.page} sentence=${(location?.pageSentenceIndex ?: index) + 1}", error)
                             ReaderState.update { it.copy(notice = message) }
                             mainHandler.post { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
                         }
@@ -3164,9 +3191,8 @@ class ReaderService : MediaBrowserService() {
                     if (pipeline !== mine) return@ChunkPipeline
                     pipeline = null
                 }
-                // Let the queued audio and later sentences finish before
-                // reporting any exhausted takes. Keep the reading retryable.
-                if (incomplete.isNotEmpty()) {
+                // PDF failures were reported in place. Never turn one into an end-of-page stop.
+                if (docTotalPages == 0 && incomplete.isNotEmpty()) {
                     val numbers = incomplete.joinToString { (it + 1).toString() }
                     postError(IOException(getString(R.string.ravi_incomplete_reading, numbers)))
                     return@ChunkPipeline
