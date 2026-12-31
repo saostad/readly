@@ -29,6 +29,29 @@ object LanguageDetector {
     /** Classifier input is capped so long articles don't stall detection. */
     private const val SAMPLE_CHARS = 2000
 
+    // A long product name can outweigh an entire Persian clause. Look for
+    // Persian text preceding Latin terms within the same sentence. Persian
+    // digits, punctuation and a separate quotation do not qualify.
+    private val persianLead = Regex(
+        """[پچژگکی]|(?<!\p{L})(?:از|در|بعد|هم|رو|را|با|شد|است|به|نسخه|سلام)(?!\p{L})"""
+    )
+
+    private fun hasInlineEnglish(text: String): Boolean {
+        var start = 0
+        var lastLatin = -1
+        for (i in text.indices) {
+            val c = text[i]
+            if (c in 'a'..'z' || c in 'A'..'Z') lastLatin = i
+            if (c in ".!?؟\n" || i == text.lastIndex) {
+                if (lastLatin > start && persianLead.containsMatchIn(text.subSequence(start, lastLatin))) {
+                    return true
+                }
+                start = i + 1
+            }
+        }
+        return false
+    }
+
     /**
      * Detects the language of [text], normalized to 2-letter ISO 639-1.
      *
@@ -36,6 +59,7 @@ object LanguageDetector {
      * on `readly-read` satisfy this.
      */
     fun detect(context: Context, text: String): Detected {
+        if (hasInlineEnglish(text)) return Detected("fa", 1.0f, "heuristic")
         if (Build.VERSION.SDK_INT >= 29 && text.isNotBlank()) {
             try {
                 val manager = context.getSystemService(TextClassificationManager::class.java)
@@ -75,11 +99,12 @@ object LanguageDetector {
     }
 
     /**
-     * Pure script heuristic: `"fa"` when Arabic-script letters dominate with a
+     * Persian clauses with inline English terms take priority. Otherwise, `"fa"` when Arabic-script letters dominate with a
      * Persian-only letter, `"ar"` when they dominate without one, `"ru"` when
      * Cyrillic letters dominate, else `"en"`.
      */
     fun dominant(text: String): String {
+        if (hasInlineEnglish(text)) return "fa"
         var arabic = 0
         var latin = 0
         var cyrillic = 0
@@ -88,6 +113,7 @@ object LanguageDetector {
         while (i < text.length) {
             val cp = text.codePointAt(i)
             when {
+                !Character.isLetter(cp) -> Unit
                 cp in 0x0600..0x06FF || cp in 0x0750..0x077F ||
                     cp in 0xFB50..0xFDFF || cp in 0xFE70..0xFEFF -> {
                     arabic++

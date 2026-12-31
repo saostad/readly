@@ -6,6 +6,20 @@ import org.junit.Test
 class LanguageDetectorTest {
 
     @Test
+    fun inlineEnglishTermsKeepThePersianReader() {
+        for (line in listOf(
+            "بعد از Update، هم Performance بهتر شد و هم Battery Life.",
+            "برای بررسی به بخش Performance Management برو.",
+            "در Android Studio و GitHub Actions",
+            "نسخه ۲٫۱ با Google Play Console",
+        )) {
+            assertEquals(line, "fa", LanguageDetector.dominant(line))
+        }
+        assertEquals("en", LanguageDetector.dominant("۱. AI"))
+        assertEquals("en", LanguageDetector.dominant("Battery Life and Performance"))
+    }
+
+    @Test
     fun dominant_persianParagraph_returnsFa() {
         assertEquals(
             "fa",
