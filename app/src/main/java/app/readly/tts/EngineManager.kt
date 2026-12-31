@@ -7,8 +7,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import app.readly.model.VoiceCatalog
+import app.readly.model.VoiceFamily
 import app.readly.model.VoiceModelStore
 import app.readly.playback.ReaderService
+import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTuningPrefs
 import java.io.File
 import java.util.concurrent.Callable
@@ -42,6 +44,7 @@ class EngineManager(appContext: Context) {
     private val app = appContext.applicationContext
     private val ttsThread = HandlerThread("readly-tts").also { it.start() }
     private val ttsHandler = Handler(ttsThread.looper)
+    private var pokkaPoolConfigured = false
 
     private data class EngineSlot(val engine: SpeechEngine, val rate: Int)
 
@@ -86,7 +89,7 @@ class EngineManager(appContext: Context) {
      * caller; the load runs on `readly-tts`. Throws on load failure.
      */
     fun preload(packId: String): Int =
-        runOnTtsThreadAndWait({ engineFor(packId).sampleRate })!!
+        runOnTtsThreadAndWait({ withEngine(packId) { it.sampleRate } })!!
 
     /**
      * Synthesizes [text] with [packId]'s voice (loading it first when needed) and
@@ -110,15 +113,36 @@ class EngineManager(appContext: Context) {
         // engineFor (not a cached engine): another pack's load may have evicted
         // this one; reloading is then silent.
         val audio = runOnTtsThreadAndWait({
-            engineFor(packId).synthesize(text, speakerId, speed, isStopped, lang, onChunk)
+            withEngine<FloatArray>(packId, generated = { it.isNotEmpty() }) {
+                it.synthesize(text, speakerId, speed, isStopped, lang, onChunk)
+            }
         }) ?: return FloatArray(0)
-        if (recordRtf) {
-            val synthMs = SystemClock.elapsedRealtime() - begin
-            val rate = rateByPack[packId] ?: 0
-            val audioMs = if (rate > 0) audio.size * 1000.0 / rate else 0.0
-            updateRtf(packId, if (audioMs > 0) synthMs / audioMs else 0.0)
-        }
+        if (recordRtf && !isStopped()) recordTiming(packId, begin, audio.size)
         return audio
+    }
+
+    /** Runs on the same owner queue as previews and system speech. */
+    fun stream(
+        packId: String, text: String, speakerId: Int, speed: Float, lang: String,
+        isStopped: () -> Boolean, emit: (FloatArray) -> Unit,
+    ): Int {
+        val begin = SystemClock.elapsedRealtime()
+        val frames = runOnTtsThreadAndWait({
+            withEngine<Int>(packId, generated = { it > 0 }) {
+                it.stream(text, speakerId, speed, isStopped, lang, emit)
+            }
+        }) ?: return 0
+        if (!isStopped()) recordTiming(packId, begin, frames)
+        return frames
+    }
+
+    private fun recordTiming(packId: String, begin: Long, frames: Int) {
+        val rate = rateByPack[packId] ?: return
+        if (frames <= 0 || rate <= 0) return
+        val elapsed = SystemClock.elapsedRealtime() - begin
+        val audioMs = frames * 1000.0 / rate
+        updateRtf(packId, elapsed / audioMs)
+        Log.i("Readly", "Speech pack=$packId synthMs=$elapsed audioMs=${audioMs.toLong()}")
     }
 
     /**
@@ -158,16 +182,29 @@ class EngineManager(appContext: Context) {
         }
     }
 
+    /** Pool initialization can happen during loading or lazily on the first
+     * utterance. A cancelled preload or empty utterance must not disarm the limit. */
+    private fun <T> withEngine(
+        packId: String, generated: (T) -> Boolean = { false }, block: (SpeechEngine) -> T,
+    ): T {
+        val tuning = ReaderService.pocketTuning(app)
+        if (pokkaPoolConfigured || VoiceCatalog.byId(packId)?.family != VoiceFamily.POKKA) {
+            return block(engineFor(packId, tuning))
+        }
+        return tuning.performance.withWorkers {
+            block(engineFor(packId, tuning)).also { if (generated(it)) pokkaPoolConfigured = true }
+        }
+    }
+
     /**
      * Loads or returns the engine for [packId], evicting the LRU engine past the cap.
      * Must run on `readly-tts`.
      */
-    private fun engineFor(packId: String): SpeechEngine {
+    private fun engineFor(packId: String, tuning: PocketTuning): SpeechEngine {
         // Read the Pocket tuning fresh: when it differs from the one a
         // loaded Pocket engine was built with, that engine is rebuilt, so a
         // settings change applies to the next reading with no restart.
         // Tiny Ava also shares the three sound settings.
-        val tuning = ReaderService.pocketTuning(app)
         engines[packId]?.let { slot ->
             val family = VoiceCatalog.byId(packId)?.family
             if (!PocketTuningPrefs.rebuildNeeded(family, slot.engine.pocketTuning, tuning, packId)) {

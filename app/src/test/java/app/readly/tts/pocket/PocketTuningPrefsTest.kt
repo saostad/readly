@@ -19,6 +19,29 @@ class PocketTuningPrefsTest {
     }
 
     @Test
+    fun schedulingAndBufferSettingsLeaveVoiceAndQualitySettingsUntouched() {
+        val initial = PocketTuning()
+        val policy = initial.performance
+        assertEquals(5, policy.workers(7))
+        assertEquals(5, policy.workers(6))
+        assertEquals(3, policy.workers(4))
+        assertEquals(1, policy.workers(1))
+        val changed = initial.copy(performance = PokkaPerformance(3, 0))
+        assertEquals(3, changed.performance.workers(7))
+        assertEquals(changed, PocketTuningPrefs.load(PocketTuningPrefs.values(changed)).tuning)
+        assertEquals(initial.ravi, changed.ravi)
+        assertEquals(initial.mini, changed.mini)
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, changed, "pokka-ravi"))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POCKET, initial, changed))
+        for ((key, value) in listOf(
+            ReaderService.KEY_POKKA_WORKERS to 0, ReaderService.KEY_POKKA_WORKERS to 9,
+            ReaderService.KEY_RAVI_BUFFER_MS to -1, ReaderService.KEY_RAVI_BUFFER_MS to 10001,
+        )) {
+            assertTrue(PocketTuningPrefs.load(mapOf(key to value)).invalidReason != null)
+        }
+    }
+
+    @Test
     fun eachStoredValueIsUsed() {
         val stored = mapOf<String, Any?>(
             ReaderService.KEY_POCKET_MAX_TOKENS to 30,

@@ -13,6 +13,14 @@ interface AudioSink {
     /** Writes PCM samples, returning early (not throwing) once [isStopped] is true. */
     fun write(samples: FloatArray, isStopped: () -> Boolean)
 
+    /** Android can write part of an array without allocating a copy of every slice. */
+    fun writeSlice(samples: FloatArray, from: Int, until: Int, isStopped: () -> Boolean) {
+        write(if (from == 0 && until == samples.size) samples else samples.copyOfRange(from, until), isStopped)
+    }
+
+    /** A quiet producer queue is not a gap while the audio device still has frames. */
+    fun hasPendingAudio(): Boolean = false
+
     /** Discards buffered audio (called by [ChunkPipeline.stop]). Must not throw. */
     fun flush()
 
@@ -31,6 +39,10 @@ interface AudioSink {
  * Each chunk's audio arrives in one or more pieces: [synth] emits partial audio through
  * its `emit` callback as it finishes (Pocket streams per piece; sherpa engines emit
  * once at the end), and playback of a chunk starts with its first piece.
+ *
+ * With [reserveMs] enabled, playback waits for that much queued audio or at
+ * most that much additional time, whichever comes first. This happens only
+ * on startup and recovery, never at ordinary sentence boundaries.
  *
  * Threading contract:
  * - [pause]/[resume] block and unblock the consumer only; the producer keeps filling
@@ -53,6 +65,9 @@ class ChunkPipeline(
     private val onFinished: () -> Unit,
     private val onError: (Throwable) -> Unit,
     private val onUnderrun: (Int) -> Unit = {},
+    private val reserveMs: Int = 0,
+    private val onRefilled: () -> Unit = {},
+    private val nanoTime: () -> Long = System::nanoTime,
 ) {
     /** One partial piece of a chunk's audio, played in arrival order. */
     private data class Piece(val index: Int, val samples: FloatArray)
@@ -79,6 +94,8 @@ class ChunkPipeline(
     private var budgetedSamples = 0L
     private var budgetedChunks = 0
     private val budgetSamples = BUDGET_SECONDS * sampleRate.toLong()
+    private val reserveSamples = (reserveMs.toLong() * sampleRate / 1000).coerceIn(0, budgetSamples)
+    private var producerDone = false
 
     private val stopped = AtomicBoolean(false)
     private val errorReported = AtomicBoolean(false)
@@ -191,6 +208,7 @@ class ChunkPipeline(
                 synchronized(budgetLock) {
                     if (stopped.get()) return
                     budgetedChunks += 1
+                    if (budgetedChunks == MAX_AHEAD_CHUNKS) budgetLock.notifyAll()
                 }
                 try {
                     queue.put(ChunkDone(index))
@@ -201,6 +219,10 @@ class ChunkPipeline(
             }
             if (!stopped.get()) {
                 try {
+                    synchronized(budgetLock) {
+                        producerDone = true
+                        budgetLock.notifyAll()
+                    }
                     queue.put(Finish)
                 } catch (_: InterruptedException) {
                     // Stopped while finishing; the consumer is leaving anyway.
@@ -223,6 +245,7 @@ class ChunkPipeline(
         synchronized(budgetLock) {
             if (stopped.get()) return
             budgetedSamples += samples.size
+            if (reserveSamples > 0 && budgetedSamples >= reserveSamples) budgetLock.notifyAll()
         }
         try {
             queue.put(Piece(index, samples))
@@ -231,9 +254,28 @@ class ChunkPipeline(
         }
     }
 
+    /**
+     * Build a lead at startup and after real starvation. The first reviewed take
+     * often fills the reserve at once. Never wait past the time limit, end of
+     * input, or either producer cap, even for very short or silent chunks.
+     */
+    private fun awaitReserve() {
+        if (reserveSamples == 0L) return
+        val deadline = nanoTime() + TimeUnit.MILLISECONDS.toNanos(reserveMs.toLong())
+        synchronized(budgetLock) {
+            while (!stopped.get() && !producerDone && budgetedSamples < reserveSamples &&
+                budgetedChunks < MAX_AHEAD_CHUNKS
+            ) {
+                val remaining = deadline - nanoTime()
+                if (remaining <= 0) break
+                TimeUnit.NANOSECONDS.timedWait(budgetLock, remaining)
+            }
+        }
+    }
+
     private fun runConsumer() {
         try {
-            var firstTaken = false
+            var audioStarted = false
             var nextIndex = startIndex.coerceIn(0, chunks.size)
             var startedIndex: Int? = null
             var underrunFired = false
@@ -248,23 +290,20 @@ class ChunkPipeline(
                     // Queue empty while active: the producer can't keep up. The initial
                     // fill before the first piece is expected buffering, not an underrun.
                     // Mid-chunk, the awaited chunk is the one still streaming pieces.
-                    if (firstTaken && !underrunFired && !paused && !stopped.get()) {
+                    if (audioStarted && !underrunFired && !paused && !stopped.get() && !sink.hasPendingAudio()) {
                         underrunFired = true
-                        try {
-                            onUnderrun(startedIndex ?: nextIndex)
-                        } catch (_: Exception) {
-                            // Best-effort signal; never break playback.
-                        }
+                        onUnderrun(startedIndex ?: nextIndex)
                     }
                     continue
                 }
                 if (item === Finish) break
-                firstTaken = true
-                underrunFired = false
-                if (stopped.get()) return
+                if (item is Piece && (!audioStarted || underrunFired)) awaitReserve()
                 if (!waitIfPaused()) return
                 when (item) {
                     is Piece -> {
+                        if (underrunFired) onRefilled()
+                        audioStarted = true
+                        underrunFired = false
                         if (startedIndex != item.index) {
                             startedIndex = item.index
                             try {
@@ -331,7 +370,7 @@ class ChunkPipeline(
             if (!waitIfPaused()) return false
             val end = (offset + sliceSamples).coerceAtMost(samples.size)
             try {
-                sink.write(samples.copyOfRange(offset, end), isStopped)
+                sink.writeSlice(samples, offset, end, isStopped)
             } catch (e: Throwable) {
                 fail(e)
                 return false

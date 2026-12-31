@@ -119,23 +119,34 @@ internal class DornaEngine(
         if (status != 0 && status != 1) throw dornaFailure(status, voiceName, if (prepare) "preparation" else "synthesis")
     }
 
-    fun synthesize(text: String, speed: Float, stopped: () -> Boolean, onChunk: ((FloatArray) -> Unit)?): FloatArray =
+    /** The playback queue owns each emitted array. Count frames without holding on
+     * to them or allocating a second copy of the full sentence after playback starts. */
+    fun stream(text: String, speed: Float, stopped: () -> Boolean, emit: (FloatArray) -> Unit): Int =
         lifetime.read {
             val handle = voice ?: throw IOException("Reopen the Persian voice.")
-            val parts = ArrayList<FloatArray>()
+            var frames = 0
             run(handle, text, speed, false, stopped) {
-                parts.add(it)
-                onChunk?.invoke(it)
+                frames += it.size
+                emit(it)
             }
-            if (parts.size == 1) return@read parts.single()
-            val result = FloatArray(parts.sumOf { it.size })
-            var index = 0
-            for (part in parts) {
-                part.copyInto(result, index)
-                index += part.size
-            }
-            result
+            frames
         }
+
+    fun synthesize(text: String, speed: Float, stopped: () -> Boolean, onChunk: ((FloatArray) -> Unit)?): FloatArray {
+        val parts = ArrayList<FloatArray>()
+        val frames = stream(text, speed, stopped) {
+            parts.add(it)
+            onChunk?.invoke(it)
+        }
+        if (parts.size == 1) return parts.single()
+        val result = FloatArray(frames)
+        var index = 0
+        for (part in parts) {
+            part.copyInto(result, index)
+            index += part.size
+        }
+        return result
+    }
 
     fun prefetch(text: String) {
         lifetime.read {

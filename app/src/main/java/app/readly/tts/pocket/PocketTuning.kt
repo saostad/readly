@@ -29,6 +29,7 @@ data class PocketTuning(
     val noiseDb: Float = 8f,
     val ravi: RaviTuning = RaviTuning(),
     val mini: RaviMiniTuning = RaviMiniTuning(),
+    val performance: PokkaPerformance = PokkaPerformance(),
 ) {
     /**
      * @throws IllegalArgumentException naming the `pocket.*` key of the
@@ -37,6 +38,7 @@ data class PocketTuning(
     fun validate() {
         ravi.validate()
         mini.validate()
+        performance.validate()
         require(noiseDb in 0f..15f) { "pocket.noise_db out of range (0..15)" }
         require(noiseFloorDb in -65f..-30f) { "pocket.noise_floor_db out of range (-65..-30)" }
         require(presenceDb in 0f..5f) { "pocket.presence_db out of range (0..5)" }

@@ -54,6 +54,10 @@ class DornaEngineTest {
             assertEquals(listOf(0.25f, -0.125f), chunks)
             assertEquals(chunks, pcm.toList())
             assertEquals(24000, engine.sampleRate)
+            chunks.clear()
+            val frames = engine.stream("سلام", 1f, { false }) { chunks.add(it.single()) }
+            assertEquals(pcm.size, frames)
+            assertEquals(pcm.toList(), chunks)
         }
         assertTrue(closed)
     }

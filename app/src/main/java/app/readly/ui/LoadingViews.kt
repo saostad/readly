@@ -18,6 +18,7 @@ object LoadingViews {
             LoadingStep.Kind.DOWNLOADING_VOICE -> R.string.step_downloading
             LoadingStep.Kind.LOADING_VOICE -> R.string.step_loading_voice
             LoadingStep.Kind.PREPARING -> R.string.step_preparing
+            LoadingStep.Kind.BUFFERING -> R.string.step_buffering
         },
     )
 
@@ -31,7 +32,7 @@ object LoadingViews {
         LoadingStep.Kind.OPENING -> context.getString(R.string.step_opening_hint)
         LoadingStep.Kind.LOADING_VOICE -> context.getString(R.string.step_loading_voice_hint)
         LoadingStep.Kind.PREPARING -> context.getString(R.string.step_preparing_hint)
-        LoadingStep.Kind.DOWNLOADING_VOICE, LoadingStep.Kind.PDF_PAGE -> null
+        LoadingStep.Kind.DOWNLOADING_VOICE, LoadingStep.Kind.PDF_PAGE, LoadingStep.Kind.BUFFERING -> null
     }
 
     /** A determinate bar for a measured step (download %), a moving one otherwise. */

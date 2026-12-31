@@ -122,6 +122,21 @@ vowels, or lower it to mark more word pairs. This setting accepts 80–99. Ravi 
 before playing it, so playback can take longer to start. The checks run
 on the device and leave the displayed text unchanged.
 
+For **Pokka · Ravi**, Readly builds a small reserve of approved audio before
+starting and after a gap. It plays as soon as the reserve fills or the last
+piece is ready. **Ravi playback buffer** controls the target and the maximum
+extra wait after audio first arrives (default 3000 ms, 0 for immediate
+playback). It applies on the next reading. The reserve uses the existing
+bounded audio queue. When the queue and the phone's output buffer both run
+dry, the player shows **Preparing more audio**.
+
+**Pokka CPU worker limit** caps the shared worker pool for Ravi, Ravi Mini
+and Mana. The default of five leaves room for playback when Android moves
+the app into the background. On smaller phones Readly uses fewer workers.
+A change takes effect after the app process restarts. These two controls
+are in **Pokka · Ravi tuning** and leave the selected voice, pronunciation,
+speed and quality checks intact.
+
 Inside Persian sentences, English words are read in the selected Persian voice.
 The included pronunciation list and 124,075 offline [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690)
 entries supply Persian spellings based on English sounds. The pinned Dorna

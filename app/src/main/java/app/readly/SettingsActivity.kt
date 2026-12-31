@@ -403,6 +403,14 @@ class SettingsActivity : Activity() {
         })
         box.addView(raviBox)
         val raviFields = listOf(
+            Field(ReaderService.KEY_POKKA_WORKERS, R.string.pokka_workers_label, R.string.pokka_workers_help,
+                false, { it.performance.maxWorkers.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(performance = t.performance.copy(maxWorkers = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_BUFFER_MS, R.string.ravi_buffer_label, R.string.ravi_buffer_help,
+                false, { it.performance.raviBufferMs.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(performance = t.performance.copy(raviBufferMs = it)) }
+            },
             Field(ReaderService.KEY_RAVI_EZAFE_CONFIDENCE, R.string.ravi_ezafe_label, R.string.ravi_ezafe_help,
                 false, { it.ravi.ezafeConfidence.toString() }) { t, s ->
                 s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(ezafeConfidence = it)) }

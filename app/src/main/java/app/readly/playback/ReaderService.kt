@@ -252,6 +252,8 @@ class ReaderService : MediaBrowserService() {
         const val KEY_RAVI_PITCH_MS = "raviPitchMs"
         const val KEY_RAVI_PERIODICITY = "raviPeriodicity"
         const val KEY_RAVI_VOICED = "raviVoiced"
+        const val KEY_POKKA_WORKERS = "pokkaWorkers"
+        const val KEY_RAVI_BUFFER_MS = "raviBufferMs"
         const val KEY_RAVI_ATTEMPTS = "raviAttempts"
         const val KEY_RAVI_MINI_TEMPERATURE = "raviMiniTemperature"
         const val KEY_RAVI_MINI_SEED = "raviMiniSeed"
@@ -798,6 +800,9 @@ class ReaderService : MediaBrowserService() {
     private var audioTrack: AudioTrack? = null
     private var trackSampleRate = 0
     private var framesWritten = 0L
+    // Guarded by trackLock. A new reading starts the device only once PCM is ready.
+    private var waitingForAudio = false
+    private var trackPaused = false
 
     /** Main thread only: whether startForeground is currently in effect. */
     private var inForeground = false
@@ -2904,8 +2909,11 @@ class ReaderService : MediaBrowserService() {
         val current = synchronized(pipelineLock) { pipeline } ?: return
         if (ReaderState.snapshot.status != ReaderStatus.READING) return
         if (clearFocusResume) pausedForFocusLoss = false
-        synchronized(trackLock) { audioTrack?.pause() }
         current.pause()
+        synchronized(trackLock) {
+            trackPaused = true
+            audioTrack?.pause()
+        }
         pdf?.pages?.pause()
         setNoisyRegistered(false)
         ReaderState.update { it.copy(status = ReaderStatus.PAUSED) }
@@ -2930,7 +2938,10 @@ class ReaderService : MediaBrowserService() {
         }
         pausedForFocusLoss = false
         requestFocus()
-        synchronized(trackLock) { audioTrack?.play() }
+        synchronized(trackLock) {
+            trackPaused = false
+            if (!waitingForAudio) audioTrack?.play()
+        }
         current.resume()
         pdf?.playing()
         setNoisyRegistered(true)
@@ -3164,12 +3175,14 @@ class ReaderService : MediaBrowserService() {
         // No ensureForeground(): onStartCommand entered the foreground on the main
         // thread for this command already. A worker-side startForeground here could
         // throw ForegroundServiceStartNotAllowedException after a goIdle() detach.
+        val reserveMs = if (docPack.id == "pokka-ravi") pocketTuning(this).performance.raviBufferMs else 0
         val incomplete = java.util.concurrent.ConcurrentSkipListSet<Int>()
         lateinit var mine: ChunkPipeline
         mine = ChunkPipeline(
             chunks = chunks,
             startIndex = startIndex,
             sampleRate = rate,
+            reserveMs = reserveMs,
             synth = { index, isStopped, emit ->
                 readSentence(
                     pdf = docTotalPages > 0,
@@ -3295,16 +3308,19 @@ class ReaderService : MediaBrowserService() {
                 postError(e)
             },
             onUnderrun = { index ->
-                Log.w(
-                    "Readly",
-                    "Playback underrun waiting for chunk $index: synthesis can't keep " +
-                        "up on this phone, you may hear gaps between sentences.",
-                )
+                if (pipeline === mine) {
+                    Log.w("Readly", "Playback underrun pack=${docPack.id} sentence=${index + 1} reserveMs=$reserveMs")
+                    ReaderState.update { if (pipeline === mine) it.copy(buffering = true) else it }
+                }
+            },
+            onRefilled = {
+                ReaderState.update { if (pipeline === mine) it.copy(buffering = false) else it }
             },
         )
-        if (startPaused) {
-            track.pause()
-            mine.pause()
+        if (startPaused) mine.pause()
+        synchronized(trackLock) {
+            waitingForAudio = true
+            trackPaused = startPaused
         }
         synchronized(pipelineLock) {
             pipeline = mine
@@ -3333,6 +3349,7 @@ class ReaderService : MediaBrowserService() {
                 packId = docPack.id,
                 readingLanguage = lang,
                 playedChunks = 0,
+                buffering = false,
                 msPerChar = avgMsPerChar(),
                 remainingChars = chunks.drop(startIndex).sumOf { chunk -> chunk.text.length },
                 totalChars = chunks.sumOf { chunk -> chunk.text.length },
@@ -3453,14 +3470,11 @@ class ReaderService : MediaBrowserService() {
         }
         val spoken = spokenResult.text
         val begin = SystemClock.elapsedRealtime()
-        val audio = when (pack.family) {
-            VoiceFamily.POKKA, VoiceFamily.TINY_AVA, VoiceFamily.POCKET, VoiceFamily.PHONON ->
-                engines.synthesize(pack.id, spoken, speakerId, speed, lang, isStopped, onChunk = emit)
-            else -> engines.synthesize(pack.id, spoken, speakerId, speed, lang, isStopped).also { emit(it) }
-        }
+        val frames = engines.stream(pack.id, spoken, speakerId, speed, lang, isStopped, emit)
+        if (isStopped()) return
         val synthMs = SystemClock.elapsedRealtime() - begin
         val rate = engines.sampleRateIfLoaded(pack.id) ?: 0
-        val audioMs = if (rate > 0) audio.size * 1000.0 / rate else 0.0
+        val audioMs = if (rate > 0) frames * 1000.0 / rate else 0.0
         docAudioMs += audioMs
         docChars += text.length
         ReaderState.update { it.copy(lastRtf = if (audioMs > 0) synthMs / audioMs else 0.0) }
@@ -3481,7 +3495,7 @@ class ReaderService : MediaBrowserService() {
         synchronized(trackLock) {
             val existing = audioTrack
             if (existing != null && trackSampleRate == rate) {
-                existing.play()
+                if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) existing.pause()
                 return existing
             }
             try {
@@ -3519,7 +3533,6 @@ class ReaderService : MediaBrowserService() {
                 }
                 throw IOException("AudioTrack failed to initialize (sampleRate=$rate)")
             }
-            track.play()
             audioTrack = track
             trackSampleRate = rate
             framesWritten = 0
@@ -3528,11 +3541,25 @@ class ReaderService : MediaBrowserService() {
     }
 
     private inner class TrackSink(private val track: AudioTrack) : AudioSink {
-        override fun write(samples: FloatArray, isStopped: () -> Boolean) {
-            var offset = 0
-            while (offset < samples.size) {
+        override fun hasPendingAudio(): Boolean = synchronized(trackLock) {
+            framesWritten > (track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)
+        }
+
+        override fun write(samples: FloatArray, isStopped: () -> Boolean) =
+            writeSlice(samples, 0, samples.size, isStopped)
+
+        override fun writeSlice(samples: FloatArray, from: Int, until: Int, isStopped: () -> Boolean) {
+            synchronized(trackLock) {
                 if (isStopped()) return
-                val n = track.write(samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING)
+                if (waitingForAudio) {
+                    waitingForAudio = false
+                    if (!trackPaused) track.play()
+                }
+            }
+            var offset = from
+            while (offset < until) {
+                if (isStopped()) return
+                val n = track.write(samples, offset, until - offset, AudioTrack.WRITE_BLOCKING)
                 if (n < 0) throw IOException("AudioTrack.write failed with error $n")
                 if (n == 0) {
                     try {
@@ -3553,7 +3580,7 @@ class ReaderService : MediaBrowserService() {
                 // flush() is a no-op on a running track, so pause first: that also
                 // drops the ~0.5 s already queued, and the head reads 0 again after
                 // flushing a paused track, so the next pipeline's drain() measures
-                // correctly. ensureTrack calls play() for the next pipeline.
+                // correctly. The next pipeline starts on its first write.
                 track.pause()
                 track.flush()
             } catch (_: Exception) {

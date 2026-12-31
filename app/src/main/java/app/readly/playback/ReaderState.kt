@@ -45,6 +45,7 @@ data class ReaderSnapshot(
     val readingLanguage: String = "",
     /** Chunks started on playback in this pipeline (for the time-left estimate). */
     val playedChunks: Int = 0,
+    val buffering: Boolean = false,
     /** Average audio-ms per char measured so far in this document (0 = unknown). */
     val msPerChar: Double = 0.0,
     /** Chars from the current chunk to the end of the document. */

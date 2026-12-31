@@ -25,6 +25,10 @@ class LoadingStepTest {
         assertEquals(LoadingStep.Kind.PREPARING, LoadingStep.of(preparing)?.kind)
         assertNull(LoadingStep.of(preparing.copy(playedChunks = 1)))
         assertNull(LoadingStep.of(idle.copy(status = ReaderStatus.PAUSED, total = 30)))
+        val waiting = preparing.copy(playedChunks = 1, buffering = true)
+        assertEquals(LoadingStep.Kind.BUFFERING, LoadingStep.of(waiting)?.kind)
+        assertNull(LoadingStep.of(waiting.copy(status = ReaderStatus.PAUSED)))
+        assertEquals(false, LoadingStep.stamp(waiting, waiting.copy(status = ReaderStatus.FINISHED), 2000).buffering)
         assertNull(LoadingStep.of(idle))
     }
 

@@ -162,6 +162,22 @@ class SpeechEngine(
         return audio.samples
     }
 
+    /** Playback consumes the stream and needs only the frame count for timing. */
+    fun stream(
+        text: String, speakerId: Int, speed: Float, isStopped: () -> Boolean,
+        lang: String, emit: (FloatArray) -> Unit,
+    ): Int {
+        if (text.isBlank()) return 0
+        if (persian != null) {
+            require(speakerId in pack.speakers.indices)
+            return persian.stream(text, speed, isStopped, emit)
+        }
+        if (phonon != null) return synthesize(text, speakerId, speed, isStopped, lang, emit).size
+        val audio = synthesize(text, speakerId, speed, isStopped, lang)
+        emit(audio)
+        return audio.size
+    }
+
     /**
      * Starts pronouncing [text] ahead on the prefetch thread, so the next
      * chunk's synthesis can reuse it. Thread-safe (may be called from any

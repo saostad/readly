@@ -25,6 +25,7 @@ data class LoadingStep(
 
         /** Reading has started but the first sentence is still being synthesized. */
         PREPARING,
+        BUFFERING,
     }
 
     companion object {
@@ -39,8 +40,11 @@ data class LoadingStep(
                     LoadingStep(Kind.OPENING, snap.host, null)
                 }
             ReaderStatus.LOADING_VOICE -> LoadingStep(Kind.LOADING_VOICE, snap.loadingVoice, null)
-            ReaderStatus.READING ->
-                if (snap.playedChunks == 0 && snap.total > 0) LoadingStep(Kind.PREPARING, "", null) else null
+            ReaderStatus.READING -> when {
+                snap.buffering -> LoadingStep(Kind.BUFFERING, "", null)
+                snap.playedChunks == 0 && snap.total > 0 -> LoadingStep(Kind.PREPARING, "", null)
+                else -> null
+            }
             else -> null
         }
 
@@ -50,6 +54,9 @@ data class LoadingStep(
          */
         fun stamp(previous: ReaderSnapshot, next: ReaderSnapshot, nowMs: Long): ReaderSnapshot {
             var out = next
+            if (out.buffering && out.status != ReaderStatus.READING && out.status != ReaderStatus.PAUSED) {
+                out = out.copy(buffering = false)
+            }
             if (out.status != ReaderStatus.FETCHING && out.downloadPercent != -1) out = out.copy(downloadPercent = -1)
             if (out.status != ReaderStatus.LOADING_VOICE && out.loadingVoice.isNotEmpty()) out = out.copy(loadingVoice = "")
             val before = of(previous)?.kind

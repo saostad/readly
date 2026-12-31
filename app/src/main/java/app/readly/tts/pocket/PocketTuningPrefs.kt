@@ -22,6 +22,10 @@ object PocketTuningPrefs {
     fun load(values: Map<String, Any?>): PocketTuningLoad {
         val defaults = PocketTuning()
         val candidate = PocketTuning(
+            performance = PokkaPerformance(
+                maxWorkers = intValue(values, ReaderService.KEY_POKKA_WORKERS, defaults.performance.maxWorkers),
+                raviBufferMs = intValue(values, ReaderService.KEY_RAVI_BUFFER_MS, defaults.performance.raviBufferMs),
+            ),
             mini = RaviMiniTuning(
                 temperature = floatValue(values, ReaderService.KEY_RAVI_MINI_TEMPERATURE, defaults.mini.temperature),
                 seed = intValue(values, ReaderService.KEY_RAVI_MINI_SEED, defaults.mini.seed),
@@ -63,6 +67,8 @@ object PocketTuningPrefs {
 
     /** Every stored value for [tuning], keyed for `SharedPreferences`. */
     fun values(tuning: PocketTuning): Map<String, Any> = mapOf(
+        ReaderService.KEY_POKKA_WORKERS to tuning.performance.maxWorkers,
+        ReaderService.KEY_RAVI_BUFFER_MS to tuning.performance.raviBufferMs,
         ReaderService.KEY_RAVI_EZAFE_CONFIDENCE to tuning.ravi.ezafeConfidence,
         ReaderService.KEY_RAVI_ADVICE_PAUSE_MS to tuning.ravi.advicePauseMs,
         ReaderService.KEY_RAVI_PITCH_HZ to tuning.ravi.pitchHz,
@@ -98,7 +104,7 @@ object PocketTuningPrefs {
         val mixChanged = built.noiseDb != current.noiseDb ||
             built.noiseFloorDb != current.noiseFloorDb || built.presenceDb != current.presenceDb
         return when (family) {
-            VoiceFamily.POCKET -> built.copy(ravi = current.ravi, mini = current.mini) != current
+            VoiceFamily.POCKET -> built.copy(ravi = current.ravi, mini = current.mini, performance = current.performance) != current
             VoiceFamily.TINY_AVA -> mixChanged
             VoiceFamily.POKKA -> when (packId) {
                 "pokka-ravi-mini" -> built.mini != current.mini || built.ravi != current.ravi || mixChanged
