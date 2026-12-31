@@ -205,6 +205,17 @@ to cancel background work. To load pages only when you reach them, turn off
 estimates refer to the current page. Reopen a book from **Library → Documents**
 to resume at the saved page and sentence. Search covers pages already processed.
 
+Turn on **Book mode** in **Now reading** to skip author–year citations,
+numeric references, and common footnote markers. For scanned pages it also
+filters likely OCR mistakes such as mixed-digit renderings of abbreviations
+and garbled two-column footnotes. The switch applies only to this PDF.
+It changes the displayed and spoken text while preserving the original for
+search. When in doubt, turn it off to check the unfiltered reading.
+
+**Detect scanned books** in **Voice & speed → Documents & OCR** is on by
+default. It enables Book mode when a page in a multi-page scan contains both
+citations and recognizable OCR noise. A manual choice always wins.
+
 Readly skips a trailing number that matches the PDF page when it appears on
 its own line or after a sentence. The saved text stays intact. Turn off
 **Skip PDF page numbers** in **Documents & OCR** to hear those numbers.

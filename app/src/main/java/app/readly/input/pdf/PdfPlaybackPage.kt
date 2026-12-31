@@ -1,10 +1,15 @@
 package app.readly.input.pdf
 
 /** A reading view of one page. Keep the saved text and OCR metadata intact. */
-internal class PdfPlaybackPage(draft: PdfPageDraft, skipPageNumbers: Boolean) {
+internal class PdfPlaybackPage(
+    draft: PdfPageDraft,
+    skipPageNumbers: Boolean,
+    bookText: (String, Boolean) -> BookText? = { _, _ -> null },
+) {
     val page = draft.page
     val source = draft.source
     val text = if (skipPageNumbers) withoutFooter(draft.text, page + 1) else draft.text
+    val book = bookText(text, source == PdfPageSource.OCR)
     val removedFooter = text.length != draft.text.length
 
     companion object {

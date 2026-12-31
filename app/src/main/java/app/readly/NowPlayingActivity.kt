@@ -12,6 +12,8 @@ import android.widget.Button
 import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Switch
+import app.readly.input.pdf.PdfFiles
 import app.readly.model.ReadingVoices
 import app.readly.model.VoiceCatalog
 import app.readly.playback.CarErrorFormatter
@@ -52,6 +54,7 @@ class NowPlayingActivity : Activity() {
     private lateinit var loadingDetail: TextView
     private lateinit var loadingHint: TextView
     private lateinit var goToPageButton: Button
+    private lateinit var bookMode: Switch
 
     /** Ticks the loading step's elapsed time once a second while a step is running. */
     private val stepTicker = Runnable { renderLoading(ReaderState.snapshot) }
@@ -101,6 +104,14 @@ class NowPlayingActivity : Activity() {
         loadingTitle = findViewById(R.id.npLoadingTitle)
         loadingDetail = findViewById(R.id.npLoadingDetail)
         loadingHint = findViewById(R.id.npLoadingHint)
+        bookMode = findViewById(R.id.npBookMode)
+        bookMode.setOnClickListener {
+            val snap = ReaderState.snapshot
+            if (snap.bookMode != null && snap.documentId.isNotBlank()) {
+                getSharedPreferences(ReaderService.PREFS_NAME, MODE_PRIVATE).edit()
+                    .putBoolean(PdfFiles.bookModeKey(snap.documentId), bookMode.isChecked).apply()
+            }
+        }
         goToPageButton = findViewById(R.id.npGoToPage)
         goToPageButton.setOnClickListener {
             val snap = ReaderState.snapshot
@@ -192,6 +203,9 @@ class NowPlayingActivity : Activity() {
         } else {
             View.GONE
         }
+        bookMode.visibility = if (snap.bookMode != null && snap.pdfChunks.isNotEmpty() &&
+            snap.status in listOf(ReaderStatus.READING, ReaderStatus.PAUSED)) View.VISIBLE else View.GONE
+        bookMode.isChecked = snap.bookMode == true
         renderArt(snap)
         renderBrowserRow(snap)
         renderAskRow(snap)

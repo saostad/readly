@@ -173,7 +173,7 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
             status != "ready" -> null
             finished -> "Finished"
             kind == "pdf" && lastPage > 0 && pageCount > 0 ->
-                "Page $lastPage of $pageCount · Sentence ${lastPageSentence + 1}"
+                "Page $lastPage of $pageCount · Sentence ${lastSentence + 1}"
             (lastSentence > 0 || lastOffsetChars > 0) && totalSentences > 0 ->
                 if (kind == "image") "Sentence ${lastSentence + 1} of $totalSentences"
                 else if (pageCount > 0) "Page $lastPage of $pageCount · Sentence ${lastSentence + 1} of $totalSentences"

@@ -28,6 +28,7 @@ import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import android.util.Log
 import android.widget.Toast
+import app.readly.input.pdf.BookText
 import app.readly.input.pdf.PdfFiles
 import app.readly.input.pdf.PdfImportException
 import app.readly.input.pdf.PdfImportStore
@@ -938,6 +939,24 @@ class ReaderService : MediaBrowserService() {
     }
 
     private val appearanceListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        val snap = ReaderState.snapshot
+        val active = pdf
+        if (active != null && snap.bookMode != null && snap.documentId == active.item.id &&
+            (key == PdfFiles.bookModeKey(snap.documentId) || key == PdfFiles.KEY_AUTO_BOOK) &&
+            snap.status in setOf(ReaderStatus.READING, ReaderStatus.PAUSED) &&
+            active.enabled() != snap.bookMode) {
+            executeRead("BOOK_MODE") {
+                if (pdf !== active || active.waitingFor != 0 || pipeline == null) return@executeRead
+                try {
+                    val current = ReaderState.snapshot
+                    openPdf(active.item.id, current.currentPage, current.pdfSourceIndex,
+                        paused = current.status == ReaderStatus.PAUSED)
+                } catch (error: Exception) {
+                    Log.e("Readly", "Could not change Book mode", error)
+                    postError(IOException(getString(R.string.pdf_read_failed)))
+                }
+            }
+        }
         if (key == app.readly.ui.WebsiteLayout.KEY_COMPACT) {
             notifyChildrenChanged(CarBrowser.ROOT)
             notifyChildrenChanged(CarBrowser.WEBSITES)
@@ -1372,9 +1391,10 @@ class ReaderService : MediaBrowserService() {
                         app.readly.library.BookmarkRules.validate(saved, index)
                         if (saved.url.startsWith("document:") && "#page=" in saved.url) {
                             val id = saved.url.removePrefix("document:").substringBefore("#page=")
-                            val page = saved.url.substringAfter("#page=").toInt()
+                            val page = saved.url.substringAfter("#page=").substringBefore("&source=").toInt()
+                            val source = if ("&source=" in saved.url) saved.url.substringAfter("&source=").toInt() else index
                             if (PdfImportStore(this).use { it.find(id) } != null) {
-                                openPdf(id, page, index)
+                                openPdf(id, page, source)
                                 return@executeRead
                             }
                             Log.w("Readly", "fallback=true attempted=pdf_bookmark reason=removed taken=saved_page")
@@ -1527,7 +1547,28 @@ class ReaderService : MediaBrowserService() {
     }
 
     /** One session per open or explicit page jump. All transitions run on readly-read. */
-    private inner class PdfReading(val item: PdfImportStore.Import) {
+    private inner class PdfReading(val item: PdfImportStore.Import, var startPaused: Boolean) {
+        private val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        private val choice = PdfFiles.bookModeKey(item.id)
+        private val detected = "pdfDetectedBook.${item.id}"
+        var book: BookText? = null
+        private var newlyDetected = false
+
+        private fun automatic() = item.pageCount > 1 && prefs.getBoolean(PdfFiles.KEY_AUTO_BOOK, PdfFiles.DEFAULT_AUTO_BOOK)
+        fun enabled() = prefs.getBoolean(choice, automatic() && prefs.getBoolean(detected, false))
+
+        private fun prepareBook(text: String, ocr: Boolean): BookText? {
+            val selected = enabled()
+            if (!selected && (!ocr || !automatic() || prefs.contains(choice) || !BookText.mightBeBook(text))) return null
+            val view = BookText(TextSanitizer.sanitize(text, SourceFormat.PLAIN, isHiddenTextOn(this@ReaderService)), ocr)
+            if (!selected) {
+                if (!view.looksLikeScannedBook) return null
+                prefs.edit().putBoolean(detected, true).apply()
+                newlyDetected = true
+            }
+            return view
+        }
+
         var page = 0
         var sentence = 0
         var removedFooter = false
@@ -1540,6 +1581,7 @@ class ReaderService : MediaBrowserService() {
         }
         val pages = PdfPageQueue(item.pageCount, pdfExecutor, source::load, source::close,
             maxEmptyPages = PdfFiles.limits(this@ReaderService).maxEmptyPages,
+            bookText = ::prepareBook,
             skipPageNumbers = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                 .getBoolean(PdfFiles.KEY_SKIP_PAGE_NUMBERS, PdfFiles.DEFAULT_SKIP_PAGE_NUMBERS),
             onError = { error ->
@@ -1596,10 +1638,15 @@ class ReaderService : MediaBrowserService() {
                             return@executeRead
                         }
                         page = draft.page + 1
+                        book = draft.book
                         removedFooter = draft.removedFooter
                         if (removedFooter) Log.i("Readly", "PDF omitted matching footer page=$page")
                         sentence = if (backwards) Int.MAX_VALUE else if (page == number) index else 0
                         val notes = mutableListOf<String>()
+                        if (newlyDetected) {
+                            notes += getString(R.string.pdf_book_detected)
+                            newlyDetected = false
+                        }
                         if (page != number) {
                             Log.w("Readly", "fallback=true attempted=pdf_text reason=empty_pages taken=skip from=$number to=$page")
                             notes += "Skipped pages without readable text. Reading page $page."
@@ -1634,7 +1681,7 @@ class ReaderService : MediaBrowserService() {
         old?.pages?.close()
     }
 
-    private fun openPdf(id: String, start: Int, sentence: Int = 0, backwards: Boolean = false) {
+    private fun openPdf(id: String, start: Int, sentence: Int = 0, backwards: Boolean = false, paused: Boolean = false) {
         closePdf()
         stopPipeline()
         pendingAsk = null
@@ -1649,7 +1696,7 @@ class ReaderService : MediaBrowserService() {
         val number = if (resume) item.lastPage else start.coerceAtLeast(1)
         if (number !in 1..item.pageCount) throw PdfImportException("Choose a page between 1 and ${item.pageCount}.")
         (application as ReadlyApp).speechUpdates.onRead()
-        val session = PdfReading(item)
+        val session = PdfReading(item, paused)
         pdf = session
         session.request(number, if (resume) item.lastPageSentence else sentence, backwards = backwards)
     }
@@ -1871,8 +1918,9 @@ class ReaderService : MediaBrowserService() {
         val carStart = pendingCarStart.getAndSet(null)
         currentCarStart = null
         ReaderState.update { it.copy(notice = null, smartLine = null) }
-        val clean = TextSanitizer.sanitize(text, format, isHiddenTextOn(this))
-        val detected = LanguageDetector.detect(this, clean)
+        val book = pdf?.takeIf { it.item.id == documentId }?.book
+        val clean = book?.source ?: TextSanitizer.sanitize(text, format, isHiddenTextOn(this))
+        val detected = LanguageDetector.detect(this, book?.text ?: clean)
         val lang = detected.lang
         val smartOn = isSmartOn(this)
         val mainPack = activePack(this)
@@ -1967,7 +2015,10 @@ class ReaderService : MediaBrowserService() {
         documentId: String = "",
         startPage: Int = 0,
     ) {
-        val body = SentenceChunker.chunk(clean, lang)
+        val session = pdf?.takeIf { it.item.id == documentId }
+        val original = SentenceChunker.chunk(clean, lang)
+        val filtered = session?.book?.sentences(original)
+        val body = filtered?.map { it.value } ?: original
         if (body.isEmpty()) {
             showEmpty(title, clean.length, onRequestDone)
             return
@@ -1979,25 +2030,27 @@ class ReaderService : MediaBrowserService() {
         var activeDocumentId = ""
         var docLocations: List<app.readly.input.pdf.PdfChunkLocation> = emptyList()
         var docTotalPages = 0
-        val session = pdf?.takeIf { it.item.id == documentId }
         if (session != null) {
             activeDocumentId = documentId
             docTotalPages = session.item.pageCount
-            // An older version may have stopped on the now-omitted last chunk.
-            // Move past that footer instead of repeating the last sentence of prose.
-            if (session.removedFooter && session.sentence == body.size && session.page < docTotalPages) {
-                Log.i("Readly", "PDF resume past footer page=${session.page}")
+            // Resume and bookmarks refer to the original split, independent of Book mode.
+            val requested = session.sentence
+            val pastFooter = session.removedFooter && requested == original.size
+            val pastNotes = filtered != null && requested in original.indices && requested > filtered.last().index
+            if ((pastFooter || pastNotes) && session.page < docTotalPages) {
+                Log.i("Readly", "PDF resume past omitted text page=${session.page}")
                 session.request(session.page + 1, advancing = true)
                 onRequestDone()
                 return
             }
-            startIndex = session.sentence.coerceIn(body.indices)
+            startIndex = filtered?.indexOfFirst { it.index >= requested }?.takeIf { it >= 0 }
+                ?: requested.coerceIn(body.indices)
             if (session.sentence in 1 until Int.MAX_VALUE) {
                 resumeNotice = "Resuming on page ${session.page}, sentence ${startIndex + 1}."
             }
             var offset = 0
             docLocations = body.mapIndexed { index, chunk ->
-                app.readly.input.pdf.PdfChunkLocation(index, session.page, index, offset).also { offset += chunk.text.length }
+                app.readly.input.pdf.PdfChunkLocation(index, session.page, filtered?.get(index)?.index ?: index, offset).also { offset += chunk.text.length }
             }
         } else if (documentId.isNotBlank()) {
             val resume = resolveDocumentResume(documentId, body, startPage = startPage)
@@ -3076,6 +3129,8 @@ class ReaderService : MediaBrowserService() {
             return
         }
         val session = pdf?.takeIf { it.item.id == currentDocumentId }
+        val startPaused = session?.startPaused == true
+        session?.startPaused = false
         try {
             // The import store already indexes the text. Save a sentence snapshot only on bookmark.
             if (session != null) currentReadingId = ""
@@ -3137,7 +3192,7 @@ class ReaderService : MediaBrowserService() {
                         if (!isStopped()) {
                             val location = docLocations.getOrNull(index)?.takeIf { docTotalPages > 0 }
                             val message = if (location != null) {
-                                getString(R.string.pdf_incomplete_sentence, location.page, location.pageSentenceIndex + 1)
+                                getString(R.string.pdf_incomplete_sentence, location.page, if (session != null) index + 1 else location.pageSentenceIndex + 1)
                                     .also { session?.lastWarning = it }
                             } else {
                                 incomplete.add(index)
@@ -3160,6 +3215,7 @@ class ReaderService : MediaBrowserService() {
                     it.copy(
                         index = index,
                         currentText = chunks[index].text,
+                        pdfSourceIndex = docLocations.getOrNull(index)?.pageSentenceIndex ?: index,
                         status = if (it.status == ReaderStatus.PAUSED) {
                             ReaderStatus.PAUSED
                         } else {
@@ -3246,6 +3302,10 @@ class ReaderService : MediaBrowserService() {
                 )
             },
         )
+        if (startPaused) {
+            track.pause()
+            mine.pause()
+        }
         synchronized(pipelineLock) {
             pipeline = mine
             currentChunks = chunks
@@ -3258,7 +3318,9 @@ class ReaderService : MediaBrowserService() {
             it.copy(
                 readingId = currentReadingId,
                 pdfChunks = if (session == null) emptyList() else chunks,
-                status = ReaderStatus.READING,
+                pdfSourceIndex = docLocations.getOrNull(startIndex)?.pageSentenceIndex ?: startIndex,
+                bookMode = session?.let { it.book != null },
+                status = if (startPaused) ReaderStatus.PAUSED else ReaderStatus.READING,
                 title = title,
                 currentText = chunks[startIndex].text,
                 index = startIndex,
@@ -3280,8 +3342,10 @@ class ReaderService : MediaBrowserService() {
             )
         }
         if (docId.isNotBlank()) recordDocumentProgress(docId, docLocations, chunks, startIndex)
-        requestFocus()
-        setNoisyRegistered(true)
+        if (!startPaused) {
+            requestFocus()
+            setNoisyRegistered(true)
+        }
         updateNotification()
         mine.start()
         onRequestDone?.invoke()

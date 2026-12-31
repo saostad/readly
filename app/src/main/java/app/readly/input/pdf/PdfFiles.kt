@@ -9,6 +9,10 @@ import java.util.UUID
 import java.util.concurrent.CancellationException
 
 object PdfFiles {
+    const val KEY_AUTO_BOOK = "pdfAutoBook"
+    const val DEFAULT_AUTO_BOOK = true
+    fun bookModeKey(id: String) = "pdfBookMode.$id"
+
     const val KEY_MAX_MB = "pdfMaxFileMb"
     const val KEY_MAX_CHARS = "pdfMaxTextChars"
     const val KEY_EMPTY_PAGES = "pdfMaxEmptyPages"

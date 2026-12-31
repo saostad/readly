@@ -328,6 +328,8 @@
     <string name="auto_sites_play_next">Play next: when an article ends, start the next one from the same website</string>
     <string name="auto_sites_save">Save</string>
     <string name="auto_sites_saved">Saved.</string>
+    <string name="pdf_book_mode">Book mode</string>
+    <string name="pdf_book_detected">Book mode is on for this PDF. It skips citations and likely OCR noise.</string>
     <string name="pdf_import_title">Import PDF</string>
     <string name="pdf_copying">Copying PDF…</string>
     <string name="step_pdf_page">Preparing PDF</string>

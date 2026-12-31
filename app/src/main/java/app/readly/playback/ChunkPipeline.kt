@@ -161,6 +161,8 @@ class ChunkPipeline(
 
     private fun runProducer() {
         try {
+            // Rebuilding a paused PDF after a mode switch must not start synthesis.
+            if (!waitIfPaused()) return
             var index = startIndex.coerceIn(0, chunks.size)
             while (index < chunks.size && !stopped.get()) {
                 synchronized(budgetLock) {

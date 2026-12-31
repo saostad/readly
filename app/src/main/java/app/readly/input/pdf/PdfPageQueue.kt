@@ -13,6 +13,7 @@ internal class PdfPageQueue(
     private val onBackgroundError: (Exception) -> Unit,
     private val maxEmptyPages: Int = PdfLimits().maxEmptyPages,
     private val skipPageNumbers: Boolean = PdfFiles.DEFAULT_SKIP_PAGE_NUMBERS,
+    private val bookText: (String, Boolean) -> BookText? = { _, _ -> null },
 ) : AutoCloseable {
     @Volatile private var closed = false
     private val generation = AtomicInteger()
@@ -48,9 +49,9 @@ internal class PdfPageQueue(
                     ahead = null
                     if (cached == null) loading(number)
                     val draft = cached ?: load(number) { closed }
-                    val result = PdfPlaybackPage(draft, skipPageNumbers)
+                    val result = PdfPlaybackPage(draft, skipPageNumbers, bookText)
                     if (closed) return@execute
-                    if (PdfText.hasReadableText(result.text)) {
+                    if (PdfText.hasReadableText(result.book?.text ?: result.text)) {
                         ready(result)
                         return@execute
                     }

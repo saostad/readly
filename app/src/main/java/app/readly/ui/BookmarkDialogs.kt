@@ -25,7 +25,7 @@ object BookmarkDialogs {
                         ReadingStore(activity).use { store ->
                             if (snapshot.pdfChunks.isEmpty()) store.addBookmark(snapshot.readingId, snapshot.index, note)
                             else store.addPdfBookmark(snapshot.documentId, snapshot.currentPage, snapshot.title,
-                                snapshot.readingLanguage, snapshot.pdfChunks.map { it.text }, snapshot.index, note)
+                                snapshot.readingLanguage, snapshot.pdfChunks.map { it.text }, snapshot.index, note, snapshot.pdfSourceIndex)
                         }
                         activity.runOnUiThread {
                             if (!activity.isDestroyed) { dialog.dismiss(); Toast.makeText(activity, "Bookmark saved", Toast.LENGTH_SHORT).show() }
