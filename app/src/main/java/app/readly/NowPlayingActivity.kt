@@ -186,7 +186,7 @@ class NowPlayingActivity : Activity() {
             hasStarted = true
         }
         val activeOrDone = snap.status in listOf(ReaderStatus.READING, ReaderStatus.PAUSED, ReaderStatus.FINISHED)
-        findViewById<Button>(R.id.npBookmark).isEnabled = snap.readingId.isNotBlank() && activeOrDone
+        findViewById<Button>(R.id.npBookmark).isEnabled = (snap.readingId.isNotBlank() || snap.pdfChunks.isNotEmpty()) && activeOrDone
         goToPageButton.visibility = if (snap.documentId.isNotBlank() && snap.totalPages > 1 && activeOrDone) {
             View.VISIBLE
         } else {

@@ -7,10 +7,15 @@ import java.io.Writer
 import java.util.concurrent.CancellationException
 
 /** PDF import settings, shared by the importer and settings UI. */
-data class PdfLimits(val maxFileMb: Int = 200, val maxTextChars: Int = 2_000_000) {
+data class PdfLimits(
+    val maxFileMb: Int = 200,
+    val maxTextChars: Int = 2_000_000,
+    val maxEmptyPages: Int = 3,
+) {
     val maxFileBytes: Long get() = maxFileMb * 1024L * 1024L
 
     fun validate() {
+        require(maxEmptyPages > 0) { "The consecutive empty page limit must be at least 1." }
         require(maxFileMb in 1..1024) { "Document file limit must be between 1 and 1024 MB." }
         require(maxTextChars in 10_000..20_000_000) { "Document text limit must be between 10,000 and 20,000,000 characters." }
     }
@@ -83,6 +88,14 @@ object PdfText {
 
     fun hasReadableText(normalizedPage: String): Boolean = normalizedPage.any { it.isLetterOrDigit() }
 
+    internal fun updatedSize(used: Int, text: String, limits: PdfLimits): Int {
+        val extra = if (hasReadableText(text)) text.length + (if (used == 0) 0 else 2) else 0
+        if (extra > limits.maxTextChars - used) {
+            throw PdfImportException("Extracted text exceeds the limit. Increase the document text limit in Voice & speed, or share a smaller section.")
+        }
+        return used + extra
+    }
+
     fun extract(
         pages: PdfPages,
         limits: PdfLimits,
@@ -106,12 +119,9 @@ object PdfText {
                 empty++
             } else {
                 val separator = if (characters == 0) "" else "\n\n"
-                if (text.length + separator.length > limits.maxTextChars - characters) {
-                    throw PdfImportException("Extracted text exceeds the limit. Increase the document text limit in Voice & speed, or share a smaller section.")
-                }
+                characters = updatedSize(characters, text, limits)
                 output.write(separator)
                 output.write(text)
-                characters += separator.length + text.length
             }
             progress(page + 1, pages.count)
         }

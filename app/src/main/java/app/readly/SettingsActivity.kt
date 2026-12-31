@@ -1000,6 +1000,13 @@ class SettingsActivity : Activity() {
         SettingsWidgets.addDividedRow(
             ocrCard,
             SettingsWidgets.switchRow(
+                this, "Prepare the next PDF page", "Read one page ahead during playback",
+                prefs.getBoolean(PdfFiles.KEY_READ_AHEAD, PdfFiles.DEFAULT_READ_AHEAD),
+            ) { checked -> prefs.edit().putBoolean(PdfFiles.KEY_READ_AHEAD, checked).apply() },
+        )
+        SettingsWidgets.addDividedRow(
+            ocrCard,
+            SettingsWidgets.switchRow(
                 this,
                 getString(R.string.pdf_ocr_enabled),
                 "Automatically recognize image-based PDF pages on device",
@@ -1085,6 +1092,7 @@ class SettingsActivity : Activity() {
             val sizeEdit = numberField(R.string.pdf_max_mb_label, maxMb)
             val charsEdit = numberField(R.string.pdf_max_chars_label, maxChars)
             val sideEdit = numberField(R.string.pdf_ocr_resolution, maxSide)
+            val emptyEdit = numberField(R.string.pdf_empty_limit, prefs.getInt(PdfFiles.KEY_EMPTY_PAGES, defaults.maxEmptyPages))
             val errorText = TextView(this, null, 0, R.style.Small).apply {
                 setTextColor(getColor(R.color.error))
                 setPadding(0, dp(this@SettingsActivity, 6), 0, 0)
@@ -1099,12 +1107,13 @@ class SettingsActivity : Activity() {
                         val mb = sizeEdit.text.toString().toIntOrNull()
                         val chars = charsEdit.text.toString().toIntOrNull()
                         val side = sideEdit.text.toString().toIntOrNull()
-                        if (mb == null || chars == null || side == null) {
+                        val empty = emptyEdit.text.toString().toIntOrNull()
+                        if (mb == null || chars == null || side == null || empty == null) {
                             errorText.setText(R.string.pocket_enter_number)
                             return@setOnClickListener
                         }
                         try {
-                            PdfLimits(mb, chars).validate()
+                            PdfLimits(mb, chars, empty).validate()
                             PdfOcrOptions(
                                 prefs.getBoolean(PdfFiles.KEY_OCR_ENABLED, ocrDefaults.enabled),
                                 prefs.getString(PdfFiles.KEY_OCR_LANGUAGE, ocrDefaults.languages) ?: ocrDefaults.languages,
@@ -1118,6 +1127,7 @@ class SettingsActivity : Activity() {
                         }
                         prefs.edit().putInt(PdfFiles.KEY_MAX_MB, mb)
                             .putInt(PdfFiles.KEY_MAX_CHARS, chars)
+                            .putInt(PdfFiles.KEY_EMPTY_PAGES, empty)
                             .putInt(PdfFiles.KEY_OCR_SIDE, side).apply()
                         errorText.text = ""
                         limitsDisclosure.subtitleView.text = getString(
@@ -1236,7 +1246,7 @@ class SettingsActivity : Activity() {
                     .setPositiveButton(android.R.string.ok) { _, _ ->
                         app.ioExecutor.execute {
                             try {
-                                PdfImportStore(this).use { it.clearFinished() }
+                                PdfImportStore(this).use { it.clearFinished(ReaderState.snapshot.documentId) }
                                 runOnUiThread {
                                     if (!isDestroyed) {
                                         Toast.makeText(this, R.string.pdf_imports_cleared, Toast.LENGTH_SHORT).show()

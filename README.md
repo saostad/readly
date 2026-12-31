@@ -195,17 +195,23 @@ PDFs below. Turning off scanned-PDF OCR does not disable explicitly shared pictu
 ### PDF textbooks and documents
 
 Tap **Open file** in Readly and choose a PDF, or share a PDF file from your file
-manager or PDF app and choose **Readly**. Readly
-copies it into private app storage and extracts text from every page in
-order, with progress and a Cancel button, then reads it with the usual voice and
-playback controls. Extraction runs on the phone, without uploading the document.
+manager or PDF app and choose **Readly**. Readly copies the file to private
+storage and lets you choose a starting page. It starts reading as soon as that
+page is ready. During playback it prepares only the next page. Pause or stop
+to cancel background work. To load pages only when you reach them, turn off
+**Prepare the next PDF page** in **Voice & speed → Documents & OCR**.
+
+**Go to page** jumps directly to the selected page. Sentence numbers and time
+estimates refer to the current page. Reopen a book from **Library → Documents**
+to resume at the saved page and sentence. Search covers pages already processed.
 
 Selectable-text PDFs use their text layer. Scanned pages are recognized on the
 phone with Tesseract OCR; English and Persian models are bundled, so OCR needs no
 upload, account, or separate download. Readly shows which pages used OCR and warns
-that recognition can make mistakes. It reports pages with no readable text and
-fails explicitly if an entire document is unreadable. Password-protected PDFs must
-be unlocked before sharing. Complex columns, tables, equations, unusual fonts, and
+that recognition can make mistakes. It skips blank pages and stops after three
+consecutive unreadable pages by default. You can change that limit in Documents
+& OCR or jump past the unreadable section from Library. Unlock password-protected
+PDFs before sharing. Complex columns, tables, equations, unusual fonts, and
 poor scans can affect reading order or recognition accuracy.
 
 In **Voice & speed → Documents & OCR**, adjust the file-size limit (default 200 MB)
@@ -217,15 +223,11 @@ short or blurry text and does not distinguish Persian from other Arabic-script
 languages. You can instead choose English, Persian, or both for mixed-language
 pages, or turn scanned-PDF OCR off. Its page resolution is
 adjustable from 800 to 4000 pixels on the longest side (default 2400); larger pages
-use more memory and take longer. Imports over a limit fail
-with a message; books are never silently truncated. Large PDFs are passed to the
-reader by a private file id, so their text does not overflow Android's share-message
-size limit. Keep the import screen open until the book is ready; interrupted
-imports are marked failed and can be shared again. Source files, page text, OCR
-model provenance and processing status are saved privately. Use **Imported documents**
-in the same settings section to read a saved book again without repeating OCR, or
-**Clear imported documents** to remove saved sources and text. The temporary playback
-handoff file is removed after the service loads it.
+use more memory and take longer. Readly checks the file size during the copy
+and the text limit as it saves pages. If a limit is reached, it shows an error.
+The source PDF, processed pages and OCR model information stay on the phone.
+Previously processed pages are reused without repeating OCR. **Clear imported
+documents** removes saved sources and page text except for the open document.
 
 ### Browsing your library
 

@@ -22,7 +22,11 @@ object BookmarkDialogs {
                 val note = editor.text.toString()
                 (activity.application as ReadlyApp).ioExecutor.execute {
                     try {
-                        ReadingStore(activity).use { it.addBookmark(snapshot.readingId, snapshot.index, note) }
+                        ReadingStore(activity).use { store ->
+                            if (snapshot.pdfChunks.isEmpty()) store.addBookmark(snapshot.readingId, snapshot.index, note)
+                            else store.addPdfBookmark(snapshot.documentId, snapshot.currentPage, snapshot.title,
+                                snapshot.readingLanguage, snapshot.pdfChunks.map { it.text }, snapshot.index, note)
+                        }
                         activity.runOnUiThread {
                             if (!activity.isDestroyed) { dialog.dismiss(); Toast.makeText(activity, "Bookmark saved", Toast.LENGTH_SHORT).show() }
                         }

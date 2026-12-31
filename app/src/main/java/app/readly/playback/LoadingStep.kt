@@ -15,6 +15,7 @@ data class LoadingStep(
     enum class Kind {
         /** Fetching the article's page and pulling out its text. */
         OPENING,
+        PDF_PAGE,
 
         /** Downloading a voice the reading needs. */
         DOWNLOADING_VOICE,
@@ -32,6 +33,8 @@ data class LoadingStep(
             ReaderStatus.FETCHING ->
                 if (snap.downloadPercent >= 0) {
                     LoadingStep(Kind.DOWNLOADING_VOICE, snap.currentText, snap.downloadPercent.coerceIn(0, 100))
+                } else if (snap.totalPages > 0 && snap.documentId.isNotEmpty()) {
+                    LoadingStep(Kind.PDF_PAGE, snap.currentText, null)
                 } else {
                     LoadingStep(Kind.OPENING, snap.host, null)
                 }

@@ -13,6 +13,7 @@ object LoadingViews {
 
     fun title(context: Context, step: LoadingStep): String = context.getString(
         when (step.kind) {
+            LoadingStep.Kind.PDF_PAGE -> R.string.step_pdf_page
             LoadingStep.Kind.OPENING -> R.string.step_opening
             LoadingStep.Kind.DOWNLOADING_VOICE -> R.string.step_downloading
             LoadingStep.Kind.LOADING_VOICE -> R.string.step_loading_voice
@@ -30,7 +31,7 @@ object LoadingViews {
         LoadingStep.Kind.OPENING -> context.getString(R.string.step_opening_hint)
         LoadingStep.Kind.LOADING_VOICE -> context.getString(R.string.step_loading_voice_hint)
         LoadingStep.Kind.PREPARING -> context.getString(R.string.step_preparing_hint)
-        LoadingStep.Kind.DOWNLOADING_VOICE -> null
+        LoadingStep.Kind.DOWNLOADING_VOICE, LoadingStep.Kind.PDF_PAGE -> null
     }
 
     /** A determinate bar for a measured step (download %), a moving one otherwise. */

@@ -29,6 +29,11 @@ import android.service.media.MediaBrowserService
 import android.util.Log
 import android.widget.Toast
 import app.readly.input.pdf.PdfFiles
+import app.readly.input.pdf.PdfImportException
+import app.readly.input.pdf.PdfImportStore
+import app.readly.input.pdf.PdfPageQueue
+import app.readly.input.pdf.PdfPageSource
+import app.readly.input.pdf.StoredPdfPages
 import app.readly.InstallTask
 import app.readly.MainActivity
 import app.readly.R
@@ -527,7 +532,7 @@ class ReaderService : MediaBrowserService() {
         /** Starts a PDF through the same read pipeline, with a private file id instead of a large text extra. */
         fun readPdf(
             context: Context,
-            id: String,
+            id: String?,
             title: String,
             notice: String,
             documentId: String = "",
@@ -647,6 +652,8 @@ class ReaderService : MediaBrowserService() {
 
     private lateinit var mainHandler: Handler
     private lateinit var readerExecutor: ExecutorService
+    private val pdfExecutor = Executors.newSingleThreadExecutor { Thread(it, "readly-pdf") }
+    @Volatile private var pdf: PdfReading? = null
     private lateinit var preloadExecutor: ExecutorService
     private lateinit var previewExecutor: ExecutorService
     private val engines: EngineManager by lazy { (application as ReadlyApp).engines }
@@ -1214,6 +1221,7 @@ class ReaderService : MediaBrowserService() {
         // Silence the current article now; the page can take a while to open.
         synchronized(trackLock) { audioTrack?.pause() }
         executeRead("CAR_OPEN") {
+            closePdf()
             stopPipeline()
             currentDocumentId = ""
             currentDocumentLocations = emptyList()
@@ -1359,14 +1367,25 @@ class ReaderService : MediaBrowserService() {
                     val done = AtomicBoolean(false)
                     val finish = { if (done.compareAndSet(false, true)) pendingRequests.decrementAndGet(); Unit }
                     try {
+                        closePdf()
                         val saved = app.readly.library.ReadingStore(this).use { it.reading(id) }
                         app.readly.library.BookmarkRules.validate(saved, index)
+                        if (saved.url.startsWith("document:") && "#page=" in saved.url) {
+                            val id = saved.url.removePrefix("document:").substringBefore("#page=")
+                            val page = saved.url.substringAfter("#page=").toInt()
+                            if (PdfImportStore(this).use { it.find(id) } != null) {
+                                openPdf(id, page, index)
+                                return@executeRead
+                            }
+                            Log.w("Readly", "fallback=true attempted=pdf_bookmark reason=removed taken=saved_page")
+                            mainHandler.post { Toast.makeText(this, R.string.pdf_saved_page_only, Toast.LENGTH_LONG).show() }
+                        }
                         val chunks = saved.sentences.map { Chunk(it, 0, it.length) }
                         stopPipeline()
                         currentHost = saved.host
                         currentSourceUrl = saved.url
                         val docId = saved.url.removePrefix("document:")
-                            .takeIf { saved.url.startsWith("document:") && it.isNotBlank() }
+                            .takeIf { saved.url.startsWith("document:") && "#page=" !in saved.url && it.isNotBlank() }
                             .orEmpty()
                         val resume = resolveDocumentResume(docId, chunks, shouldResolve = index == 0 && !fromBookmark)
                         currentDocumentId = if (resume.exists) docId else ""
@@ -1456,6 +1475,8 @@ class ReaderService : MediaBrowserService() {
         cancelCarRead()
         carReader?.close()
         carReader = null
+        closePdf()
+        pdfExecutor.shutdown()
         readerExecutor.shutdownNow()
         preloadExecutor.shutdownNow()
         previewExecutor.shutdownNow()
@@ -1479,7 +1500,7 @@ class ReaderService : MediaBrowserService() {
         carBrowser.close()
         mediaSession.isActive = false
         mediaSession.release()
-        ReaderState.update { it.copy(status = ReaderStatus.IDLE) }
+        ReaderState.update { it.copy(status = ReaderStatus.IDLE, pdfChunks = emptyList()) }
         super.onDestroy()
     }
 
@@ -1505,6 +1526,129 @@ class ReaderService : MediaBrowserService() {
         }
     }
 
+    /** One session per open or explicit page jump. All transitions run on readly-read. */
+    private inner class PdfReading(val item: PdfImportStore.Import) {
+        var page = 0
+        var sentence = 0
+        var announcedOcr = false
+        var toastNotice = true
+        @Volatile var waitingFor = 0
+        private val source = StoredPdfPages(this@ReaderService, item.id) { number, _ ->
+            if (waitingFor == number) showLoading(number, R.string.pdf_recognizing)
+        }
+        val pages = PdfPageQueue(item.pageCount, pdfExecutor, source::load, source::close,
+            maxEmptyPages = PdfFiles.limits(this@ReaderService).maxEmptyPages,
+            onError = { error ->
+                if (!destroyed) executeRead("PDF_ERROR") {
+                    if (pdf === this) pagesFailed(error)
+                }
+            },
+            onBackgroundError = { error ->
+                Log.e("Readly", "PDF background preparation or cleanup failed", error)
+                mainHandler.post {
+                    Toast.makeText(this@ReaderService, R.string.pdf_background_failed, Toast.LENGTH_LONG).show()
+                }
+            })
+
+        private fun pagesFailed(error: Exception) {
+            Log.e("Readly", "PDF page load failed page=$waitingFor", error)
+            waitingFor = 0
+            postError(if (error is PdfImportException) error else IOException(getString(R.string.pdf_read_failed)))
+        }
+
+        private fun showLoading(number: Int, label: Int) {
+            val message = getString(label, number, item.pageCount)
+            ReaderState.update {
+                if (pdf !== this || waitingFor != number) it else ReaderSnapshot(
+                    status = ReaderStatus.FETCHING, title = item.title, currentText = message,
+                    documentId = item.id, currentPage = number, totalPages = item.pageCount,
+                )
+            }
+            updateNotification()
+        }
+
+        fun request(number: Int, index: Int = 0, advancing: Boolean = false, backwards: Boolean = false) {
+            val previous = ReaderState.snapshot
+            waitingFor = number
+            pages.request(number, backwards, loading = {
+                waitingFor = it
+                showLoading(it, R.string.pdf_extracting)
+            }) delivered@{ draft ->
+                if (destroyed) return@delivered
+                executeRead("PDF_PAGE") {
+                    if (pdf !== this || destroyed) return@executeRead
+                    waitingFor = 0
+                    try {
+                        if (draft == null) {
+                            if (!advancing) throw PdfImportException("No readable text from page $number. Check OCR settings or choose another page.")
+                            Log.w("Readly", "fallback=true attempted=pdf_text reason=empty_pages taken=finish from=$number")
+                            pages.close()
+                            markDocumentFinished(item.id)
+                            setNoisyRegistered(false)
+                            ReaderState.update { previous.copy(status = ReaderStatus.FINISHED,
+                                notice = "No readable text from page $number to the end of the PDF.") }
+                            updateNotification()
+                            goIdle()
+                            return@executeRead
+                        }
+                        page = draft.page + 1
+                        sentence = if (backwards) Int.MAX_VALUE else if (page == number) index else 0
+                        val notes = mutableListOf<String>()
+                        if (page != number) {
+                            Log.w("Readly", "fallback=true attempted=pdf_text reason=empty_pages taken=skip from=$number to=$page")
+                            notes += "Skipped pages without readable text. Reading page $page."
+                        }
+                        toastNotice = notes.isNotEmpty() || !announcedOcr
+                        if (draft.source == PdfPageSource.OCR) {
+                            announcedOcr = true
+                            notes += "Page $page uses on-device OCR. Recognition may contain errors."
+                        }
+                        if (sentence in 1 until Int.MAX_VALUE) notes += "Resuming on page $page, sentence ${sentence + 1}."
+                        currentHost = ""
+                        currentSourceUrl = "document:${item.id}"
+                        Log.i("Readly", "PDF playback page=$page total=${item.pageCount}")
+                        startReading(item.title, draft.text, SourceFormat.PLAIN, notes.joinToString(" ").ifBlank { null },
+                            onRequestDone = {}, documentId = item.id, startPage = page)
+                    } catch (error: Exception) {
+                        pagesFailed(error)
+                    }
+                }
+            }
+        }
+
+        fun playing() {
+            if (getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(PdfFiles.KEY_READ_AHEAD, PdfFiles.DEFAULT_READ_AHEAD)) {
+                pages.playing(page)
+            }
+        }
+    }
+
+    private fun closePdf() {
+        val old = pdf
+        pdf = null
+        old?.pages?.close()
+    }
+
+    private fun openPdf(id: String, start: Int, sentence: Int = 0, backwards: Boolean = false) {
+        closePdf()
+        stopPipeline()
+        pendingAsk = null
+        synchronized(pipelineLock) { currentChunks = emptyList() }
+        currentDocumentLocations = emptyList()
+        val item = PdfImportStore(this).use { store ->
+            store.find(id)?.takeIf { it.status == "ready" && it.kind == "pdf" }?.let(store::withPageCount)
+        } ?: throw PdfImportException("This PDF is unavailable. Open the original file again.")
+        currentDocumentId = id
+        currentDocumentTotalPages = item.pageCount
+        val resume = start == 0 && item.progress.hasResumePoint
+        val number = if (resume) item.lastPage else start.coerceAtLeast(1)
+        if (number !in 1..item.pageCount) throw PdfImportException("Choose a page between 1 and ${item.pageCount}.")
+        (application as ReadlyApp).speechUpdates.onRead()
+        val session = PdfReading(item)
+        pdf = session
+        session.request(number, if (resume) item.lastPageSentence else sentence, backwards = backwards)
+    }
+
     private fun handleRead(
         text: String,
         title: String,
@@ -1516,6 +1660,7 @@ class ReaderService : MediaBrowserService() {
         startPage: Int = 0,
     ) {
         executeRead("READ") {
+            closePdf()
             currentSourceUrl = if (documentId.isNotBlank() && sourceUrl.isBlank()) "document:$documentId" else sourceUrl
             currentHost = if (sourceUrl.isBlank()) "" else FeedSites.hostOf(sourceUrl)
             val finished = AtomicBoolean(false)
@@ -1530,6 +1675,10 @@ class ReaderService : MediaBrowserService() {
                     postError(e)
                     return@executeRead
                 }
+                if (documentId.isNotBlank() && pdfId == null) {
+                    openPdf(documentId, startPage)
+                    return@executeRead
+                }
                 val content = if (pdfId == null) text else PdfFiles.read(this, pdfId)
                 startReading(title, content, format, notice = notice, onRequestDone = ::finish, documentId = documentId, startPage = startPage)
             } catch (e: InterruptedException) {
@@ -1537,7 +1686,10 @@ class ReaderService : MediaBrowserService() {
                 finish()
             } catch (e: Exception) {
                 finish()
-                postError(e)
+                if (documentId.isNotBlank() && pdfId == null && e !is PdfImportException) {
+                    Log.e("Readly", "Could not open PDF", e)
+                    postError(IOException(getString(R.string.pdf_read_failed)))
+                } else postError(e)
             } finally {
                 finish()
             }
@@ -1566,6 +1718,7 @@ class ReaderService : MediaBrowserService() {
                     finish()
                     return@executeRead
                 }
+                closePdf()
                 stopPipeline()
                 currentDocumentId = ""
                 currentDocumentLocations = emptyList()
@@ -1702,7 +1855,7 @@ class ReaderService : MediaBrowserService() {
         documentId: String = "",
         startPage: Int = 0,
     ) {
-        (application as ReadlyApp).speechUpdates.onRead()
+        if (pdf == null) (application as ReadlyApp).speechUpdates.onRead()
         stopPipeline()
         pendingAsk = null
         currentDocumentId = ""
@@ -1821,7 +1974,16 @@ class ReaderService : MediaBrowserService() {
         var activeDocumentId = ""
         var docLocations: List<app.readly.input.pdf.PdfChunkLocation> = emptyList()
         var docTotalPages = 0
-        if (documentId.isNotBlank()) {
+        val session = pdf?.takeIf { it.item.id == documentId }
+        if (session != null) {
+            activeDocumentId = documentId
+            docTotalPages = session.item.pageCount
+            startIndex = session.sentence.coerceIn(body.indices)
+            var offset = 0
+            docLocations = body.mapIndexed { index, chunk ->
+                app.readly.input.pdf.PdfChunkLocation(index, session.page, index, offset).also { offset += chunk.text.length }
+            }
+        } else if (documentId.isNotBlank()) {
             val resume = resolveDocumentResume(documentId, body, startPage = startPage)
             if (resume.exists) {
                 activeDocumentId = documentId
@@ -1874,8 +2036,8 @@ class ReaderService : MediaBrowserService() {
         val combinedNotice = listOfNotNull(notice, resumeNotice).joinToString(" ").ifBlank { null }
         if (!combinedNotice.isNullOrBlank()) {
             ReaderState.update { it.copy(notice = combinedNotice) }
-            mainHandler.post {
-                Toast.makeText(this, combinedNotice, Toast.LENGTH_LONG).show()
+            if (session == null || session.toastNotice) {
+                mainHandler.post { Toast.makeText(this, combinedNotice, Toast.LENGTH_LONG).show() }
             }
         }
     }
@@ -1991,6 +2153,7 @@ class ReaderService : MediaBrowserService() {
      * the main screen and as a Toast (unlike [postError], no exception prefix).
      */
     private fun terminalError(title: String, message: String, onRequestDone: () -> Unit) {
+        pdf?.pages?.close()
         ReaderState.update {
             it.copy(
                 status = ReaderStatus.ERROR,
@@ -2185,6 +2348,7 @@ class ReaderService : MediaBrowserService() {
         documentId: String = "",
         startPage: Int = 0,
     ) {
+        pdf?.pages?.pause()
         pendingAsk = PendingAsk(title, text, format, notice, recommended?.id, documentId, startPage)
         val display = languageName(lang)
         val ask = if (recommended != null) {
@@ -2670,6 +2834,7 @@ class ReaderService : MediaBrowserService() {
         if (clearFocusResume) pausedForFocusLoss = false
         synchronized(trackLock) { audioTrack?.pause() }
         current.pause()
+        pdf?.pages?.pause()
         setNoisyRegistered(false)
         ReaderState.update { it.copy(status = ReaderStatus.PAUSED) }
         updateNotification()
@@ -2695,13 +2860,21 @@ class ReaderService : MediaBrowserService() {
         requestFocus()
         synchronized(trackLock) { audioTrack?.play() }
         current.resume()
+        pdf?.playing()
         setNoisyRegistered(true)
         ReaderState.update { it.copy(status = ReaderStatus.READING) }
         updateNotification()
     }
 
-    private fun moveBy(delta: Int) =
-        jumpTo(if (delta > 0) "NEXT" else "PREVIOUS") { ReaderState.snapshot.index + delta }
+    private fun moveBy(delta: Int) {
+        val snap = ReaderState.snapshot
+        if (pdf != null && snap.totalPages > 0 && snap.total > 0 && snap.index + delta !in 0 until snap.total &&
+            snap.currentPage + delta in 1..snap.totalPages) {
+            seekToPage(snap.currentPage + delta, backwards = delta < 0)
+            return
+        }
+        jumpTo(if (delta > 0) "NEXT" else "PREVIOUS") { snap.index + delta }
+    }
 
     /** A media-session seek (car, notification): the sentence playing at [positionMs]. */
     private fun seekToPosition(positionMs: Long) {
@@ -2710,7 +2883,20 @@ class ReaderService : MediaBrowserService() {
     }
 
     /** Jumps to 1-based [page] of the active PDF reading. */
-    private fun seekToPage(page: Int) {
+    private fun seekToPage(page: Int, backwards: Boolean = false) {
+        val session = pdf
+        if (session != null) {
+            executeRead("PDF_SEEK") {
+                if (pdf !== session) return@executeRead
+                try {
+                    openPdf(session.item.id, page, backwards = backwards)
+                } catch (error: Exception) {
+                    Log.e("Readly", "Couldn't seek to PDF page $page", error)
+                    postError(IOException(getString(R.string.pdf_read_failed)))
+                }
+            }
+            return
+        }
         val locations = currentDocumentLocations
         if (locations.isEmpty()) return
         val target = app.readly.input.pdf.PdfText.resolveStartPage(page, locations) ?: return
@@ -2731,7 +2917,7 @@ class ReaderService : MediaBrowserService() {
                     packId = currentPackId
                     lang = currentLang
                 }
-                if (chunks.isEmpty()) return@executeRead
+                if (chunks.isEmpty() || (pdf?.waitingFor ?: 0) != 0) return@executeRead
                 // Same document, so the same voice and language (no re-detection).
                 val pack = VoiceCatalog.byId(packId) ?: activePack(this)
                 val index = target(chunks).coerceIn(0, chunks.size - 1)
@@ -2755,6 +2941,7 @@ class ReaderService : MediaBrowserService() {
         synchronized(trackLock) { audioTrack?.pause() }
         executeRead("STOP") {
             try {
+                closePdf()
                 stopPipeline()
                 currentDocumentId = ""
                 currentDocumentLocations = emptyList()
@@ -2769,6 +2956,7 @@ class ReaderService : MediaBrowserService() {
                 ReaderState.update {
                     it.copy(
                         status = ReaderStatus.IDLE,
+                        pdfChunks = emptyList(),
                         title = "",
                         currentText = "",
                         index = 0,
@@ -2868,8 +3056,11 @@ class ReaderService : MediaBrowserService() {
             postError(e)
             return
         }
+        val session = pdf?.takeIf { it.item.id == currentDocumentId }
         try {
-            if (savedReadingId != null) currentReadingId = savedReadingId
+            // The import store already indexes the text. Save a sentence snapshot only on bookmark.
+            if (session != null) currentReadingId = ""
+            else if (savedReadingId != null) currentReadingId = savedReadingId
             else if (onRequestDone != null) currentReadingId = app.readly.library.ReadingStore(this).use {
                 it.saveReading(title, currentHost, lang, currentSourceUrl, chunks.map { chunk -> chunk.text })
             }
@@ -2958,6 +3149,7 @@ class ReaderService : MediaBrowserService() {
                         totalPages = if (docId.isNotBlank()) docTotalPages else 0,
                     )
                 }
+                if (index == startIndex) session?.playing()
                 currentCarStart?.let { car -> recordCarProgress(car, chunks, index) }
                 if (docId.isNotBlank()) recordDocumentProgress(docId, docLocations, chunks, index)
                 val snap = ReaderState.snapshot
@@ -2979,6 +3171,15 @@ class ReaderService : MediaBrowserService() {
                     postError(IOException(getString(R.string.ravi_incomplete_reading, numbers)))
                     return@ChunkPipeline
                 }
+                if (session != null && session.page < docTotalPages && !destroyed) {
+                    executeRead("PDF_NEXT") {
+                        if (pdf === session && synchronized(pipelineLock) { pipeline == null }) {
+                            session.request(session.page + 1, advancing = true)
+                        }
+                    }
+                    return@ChunkPipeline
+                }
+                session?.pages?.close()
                 setNoisyRegistered(false)
                 ReaderState.update { it.copy(status = ReaderStatus.FINISHED) }
                 updateNotification()
@@ -3030,6 +3231,7 @@ class ReaderService : MediaBrowserService() {
         ReaderState.update {
             it.copy(
                 readingId = currentReadingId,
+                pdfChunks = if (session == null) emptyList() else chunks,
                 status = ReaderStatus.READING,
                 title = title,
                 currentText = chunks[startIndex].text,
@@ -3311,6 +3513,7 @@ class ReaderService : MediaBrowserService() {
      * every other error clears it so no stale link button appears elsewhere.
      */
     private fun postError(e: Throwable, retryUrl: String? = null) {
+        pdf?.pages?.close()
         // Readable failures (fetch errors are IOExceptions with a written message) are
         // shown as written; anything else names its type so it can be reported.
         val message = if (e is PersianVoiceError) {
@@ -3326,6 +3529,7 @@ class ReaderService : MediaBrowserService() {
         ReaderState.update {
             it.copy(
                 status = ReaderStatus.ERROR,
+                pdfChunks = emptyList(),
                 currentText = "",
                 prevText = "",
                 nextText = "",
@@ -3381,7 +3585,7 @@ class ReaderService : MediaBrowserService() {
      */
     private fun goIdle() {
         mainHandler.post {
-            if (pendingRequests.get() > 0) return@post
+            if (pendingRequests.get() > 0 || (pdf?.waitingFor ?: 0) != 0) return@post
             val status = ReaderState.snapshot.status
             val quiet = status == ReaderStatus.IDLE || status == ReaderStatus.FINISHED
             if (inForeground) {

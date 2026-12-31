@@ -11,6 +11,9 @@ import java.util.concurrent.CancellationException
 object PdfFiles {
     const val KEY_MAX_MB = "pdfMaxFileMb"
     const val KEY_MAX_CHARS = "pdfMaxTextChars"
+    const val KEY_EMPTY_PAGES = "pdfMaxEmptyPages"
+    const val KEY_READ_AHEAD = "pdfReadAhead"
+    const val DEFAULT_READ_AHEAD = true
     const val KEY_OCR_ENABLED = "pdfOcrEnabled"
     const val KEY_OCR_LANGUAGE = "pdfOcrLanguage"
     const val KEY_OCR_SIDE = "pdfOcrMaxSide"
@@ -30,6 +33,7 @@ object PdfFiles {
         return PdfLimits(
             prefs.getInt(KEY_MAX_MB, PdfLimits().maxFileMb),
             prefs.getInt(KEY_MAX_CHARS, PdfLimits().maxTextChars),
+            prefs.getInt(KEY_EMPTY_PAGES, PdfLimits().maxEmptyPages),
         ).also { it.validate() }
     }
 

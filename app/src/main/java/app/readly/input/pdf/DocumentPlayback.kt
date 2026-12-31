@@ -17,7 +17,7 @@ import java.io.File
 /** Shared document replay for Library, settings, and other local clients. */
 object DocumentPlayback {
     data class Prepared(
-        val file: File,
+        val file: File?,
         val title: String,
         val notice: String,
         val documentId: String = "",
@@ -29,16 +29,16 @@ object DocumentPlayback {
         val item = store.find(id)
             ?: throw PdfImportException("This document is no longer available. Open the original file again.")
         if (item.status != "ready") throw PdfImportException("This document is not ready to read. Open the original file again.")
-        Prepared(store.textFile(id, PdfFiles.limits(context)), item.title, item.notice, id, startPage)
+        Prepared(if (item.kind == "image") store.textFile(id, PdfFiles.limits(context)) else null, item.title, item.notice, id, startPage)
     }
 
-    /** Starts playback without repeating OCR. The service consumes the private file. */
+    /** PDFs need only a document id. Images still use a single private text file. */
     fun start(context: Context, prepared: Prepared) {
         try {
-            ReaderService.readPdf(context, prepared.file.name, prepared.title, prepared.notice, prepared.documentId, prepared.startPage)
+            ReaderService.readPdf(context, prepared.file?.name, prepared.title, prepared.notice, prepared.documentId, prepared.startPage)
         } catch (error: Exception) {
             Log.e("Readly", "Couldn't start saved document playback", error)
-            if (prepared.file.exists() && !prepared.file.delete()) Log.w("Readly", "Couldn't remove failed document handoff")
+            if (prepared.file != null && prepared.file.exists() && !prepared.file.delete()) Log.w("Readly", "Couldn't remove failed document handoff")
             throw error
         }
     }
@@ -49,7 +49,7 @@ object DocumentPlayback {
                 val prepared = prepare(activity, id, startPage)
                 activity.runOnUiThread {
                     if (activity.isFinishing || activity.isDestroyed) {
-                        if (!prepared.file.delete()) Log.w("Readly", "Couldn't remove abandoned document handoff")
+                        if (prepared.file != null && !prepared.file.delete()) Log.w("Readly", "Couldn't remove abandoned document handoff")
                     } else {
                         try { start(activity, prepared) }
                         catch (error: Exception) { showError(activity, error) }
@@ -63,7 +63,7 @@ object DocumentPlayback {
     fun promptStartPage(activity: Activity, id: String) {
         (activity.application as ReadlyApp).ioExecutor.execute {
             try {
-                val item = PdfImportStore(activity).use { it.find(id) }
+                val item = PdfImportStore(activity).use { store -> store.find(id)?.let(store::withPageCount) }
                     ?: throw PdfImportException("This document is no longer available. Open the original file again.")
                 activity.runOnUiThread {
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread

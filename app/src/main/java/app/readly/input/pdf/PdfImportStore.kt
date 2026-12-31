@@ -10,7 +10,7 @@ import java.io.File
 import java.util.UUID
 
 /** Durable inputs, step state and immutable page drafts; callers share normalize-and-save. */
-class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "pdf-imports.db", null, 3) {
+class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "pdf-imports.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE imports (" +
@@ -21,7 +21,7 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
                 "created INTEGER NOT NULL, " +
                 "notice TEXT, " +
                 "error TEXT, " +
-                "sha256 TEXT, " +
+                "sha256 TEXT, page_count INTEGER, cached_chars INTEGER, " +
                 "last_page INTEGER NOT NULL DEFAULT 0, " +
                 "last_sentence INTEGER NOT NULL DEFAULT 0, " +
                 "last_page_sentence INTEGER NOT NULL DEFAULT 0, " +
@@ -34,7 +34,7 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || newVersion > 3 || oldVersion >= newVersion) {
+        if (oldVersion < 1 || newVersion > 4 || oldVersion >= newVersion) {
             error("Document import database migration is not available: $oldVersion to $newVersion")
         }
         if (oldVersion < 2) {
@@ -48,6 +48,15 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
             db.execSQL("ALTER TABLE imports ADD COLUMN last_offset INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE imports ADD COLUMN total_sentences INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE imports ADD COLUMN finished INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE imports ADD COLUMN page_count INTEGER")
+            db.execSQL("ALTER TABLE imports ADD COLUMN cached_chars INTEGER")
+            // A completed copy with a hash and page drafts survived the old all-pages
+            // importer. Resolve its real page count lazily, never from the partial cache.
+            db.execSQL("UPDATE imports SET status='ready',page_count=0,error=NULL " +
+                "WHERE kind='pdf' AND sha256 IS NOT NULL AND EXISTS (SELECT 1 FROM pages WHERE import_id=imports.id) " +
+                "AND (status IN ('extracting','recognizing') OR (status='failed' AND error='Import interrupted. Share the document again.'))")
         }
     }
 
@@ -80,18 +89,64 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
         }, "id=?", arrayOf(id))
         check(changed == 1) { "PDF import record is missing" }
     }
-    fun savePage(id: String, draft: PdfPageDraft, limits: PdfLimits) {
+    fun readyPdf(id: String, count: Int) {
+        valid(id)
+        if (count <= 0) throw PdfImportException("This PDF has no pages to read.")
+        val changed = writableDatabase.update("imports", ContentValues().apply {
+            put("status", "ready"); put("page_count", count)
+        }, "id=? AND kind='pdf'", arrayOf(id))
+        check(changed == 1) { "PDF import record is missing" }
+    }
+
+    fun withPageCount(item: Import): Import {
+        if (item.kind != "pdf" || item.status != "ready" || item.pageCount > 0) return item
+        val count = PdfBoxPages(context, sourceFile(item.id)).use { it.count }
+        readyPdf(item.id, count)
+        return item.copy(pageCount = count)
+    }
+
+    fun page(id: String, index: Int): PdfPageDraft? {
+        valid(id)
+        return readableDatabase.query("pages", arrayOf("text", "source", "model", "confidence"),
+            "import_id=? AND page=?", arrayOf(id, index.toString()), null, null, null).use { c ->
+            if (!c.moveToFirst()) null else PdfPageDraft(index, c.getString(0), PdfPageSource.valueOf(c.getString(1)),
+                c.getString(2), if (c.isNull(3)) null else c.getInt(3))
+        }
+    }
+
+    fun savePage(id: String, draft: PdfPageDraft, limits: PdfLimits, replaceEmptyLayer: Boolean = false): PdfPageDraft {
         valid(id); limits.validate()
         require(draft.page >= 0)
         require(draft.source != PdfPageSource.OCR || !draft.modelId.isNullOrBlank())
         val text = PdfText.normalizePage(draft.text)
-        require(text.length <= limits.maxTextChars)
-        // No replace/upsert: an agent or a second client cannot silently overwrite a saved page.
-        writableDatabase.insertOrThrow("pages", null, ContentValues().apply {
-            put("import_id", id); put("page", draft.page); put("text", text)
-            put("source", draft.source.name); put("model", draft.modelId)
-            if (draft.confidence != null) put("confidence", draft.confidence)
-        })
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (replaceEmptyLayer) {
+                val previous = checkNotNull(page(id, draft.page))
+                require(draft.source == PdfPageSource.OCR && previous.source == PdfPageSource.TEXT_LAYER &&
+                    !PdfText.hasReadableText(previous.text))
+                db.delete("pages", "import_id=? AND page=?", arrayOf(id, draft.page.toString()))
+            }
+            // Legacy imports have no running count. Compute it once, only when extending one.
+            val used = db.rawQuery("SELECT COALESCE(cached_chars, (SELECT COALESCE(SUM(length(text)+2)-2,0) " +
+                "FROM pages WHERE import_id=imports.id AND text!='')) FROM imports WHERE id=?", arrayOf(id)).use {
+                if (!it.moveToFirst()) throw PdfImportException("This document was removed. Open the original file again.")
+                it.getInt(0)
+            }
+            val total = PdfText.updatedSize(used, text, limits)
+            // No upsert: a second client cannot silently overwrite a saved page.
+            db.insertOrThrow("pages", null, ContentValues().apply {
+                put("import_id", id); put("page", draft.page); put("text", text)
+                put("source", draft.source.name); put("model", draft.modelId)
+                if (draft.confidence != null) put("confidence", draft.confidence)
+            })
+            db.update("imports", ContentValues().apply { put("cached_chars", total) }, "id=?", arrayOf(id))
+            db.setTransactionSuccessful()
+            return draft.copy(text = text)
+        } finally {
+            db.endTransaction()
+        }
     }
     fun recoverInterrupted(): Int = writableDatabase.update("imports", ContentValues().apply {
         put("status", "failed"); put("error", "Import interrupted. Share the document again.")
@@ -117,6 +172,8 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
         fun progressLabel(): String? = when {
             status != "ready" -> null
             finished -> "Finished"
+            kind == "pdf" && lastPage > 0 && pageCount > 0 ->
+                "Page $lastPage of $pageCount · Sentence ${lastPageSentence + 1}"
             (lastSentence > 0 || lastOffsetChars > 0) && totalSentences > 0 ->
                 if (kind == "image") "Sentence ${lastSentence + 1} of $totalSentences"
                 else if (pageCount > 0) "Page $lastPage of $pageCount · Sentence ${lastSentence + 1} of $totalSentences"
@@ -177,7 +234,7 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
             }
         }
         for ((id, stored) in candidates) {
-            if (stored == sha256 && pages(id).any { PdfText.hasReadableText(it.text) }) {
+            if (stored == sha256) {
                 return find(id)
             }
         }
@@ -193,7 +250,7 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
                 continue
             }
             setSha256(id, computed)
-            if (computed == sha256 && pages(id).any { PdfText.hasReadableText(it.text) }) {
+            if (computed == sha256) {
                 return find(id)
             }
         }
@@ -312,8 +369,8 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
     }
 
     /** Explicit user action. Never delete a document that is still being processed. */
-    fun clearFinished(): Int {
-        val finished = list().filter { it.status in listOf("ready", "failed", "cancelled") }
+    fun clearFinished(keepId: String): Int {
+        val finished = list().filter { it.id != keepId && it.status in listOf("ready", "failed", "cancelled") }
         for (item in finished) {
             val dir = sourceFile(item.id).parentFile!!
             if (!dir.deleteRecursively()) throw PdfImportException("Couldn't remove an imported document. Try clearing it again.")
@@ -326,7 +383,7 @@ class PdfImportStore(private val context: Context) : SQLiteOpenHelper(context, "
         val IMPORT_COLUMNS = arrayOf(
             "id", "title", "status", "notice", "kind",
             "last_page", "last_sentence", "last_page_sentence", "last_offset", "total_sentences", "finished",
-            "COALESCE((SELECT MAX(p.page) + 1 FROM pages p WHERE p.import_id = imports.id), 0)",
+            "COALESCE(page_count, (SELECT MAX(p.page) + 1 FROM pages p WHERE p.import_id = imports.id), 0)",
         )
     }
 }

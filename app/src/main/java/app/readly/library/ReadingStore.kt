@@ -71,6 +71,19 @@ class ReadingStore(context: Context) : SQLiteOpenHelper(context.applicationConte
     fun facts(): Map<String, ArticleFacts> = readableDatabase.query("readings", arrayOf("url", "language", "words"), "url != ''", null, null, null, "created ASC").use { c ->
         buildMap { while (c.moveToNext()) put(c.getString(0), ArticleFacts(c.getString(1), c.getInt(2))) }
     }
+    fun addPdfBookmark(documentId: String, page: Int, title: String, language: String,
+                       sentences: List<String>, sentence: Int, note: String): String {
+        require(page > 0 && sentence in sentences.indices && UUID.fromString(documentId).toString() == documentId)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = saveReading(title, "", language, "document:$documentId#page=$page", sentences)
+            val bookmark = addBookmark(id, sentence, note)
+            db.setTransactionSuccessful()
+            return bookmark
+        } finally { db.endTransaction() }
+    }
+
     fun addBookmark(readingId: String, sentence: Int, note: String): String {
         val db = writableDatabase
         db.beginTransaction()

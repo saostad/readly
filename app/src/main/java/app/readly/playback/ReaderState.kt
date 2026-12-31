@@ -68,6 +68,8 @@ data class ReaderSnapshot(
     val stepSinceMs: Long = 0L,
     /** Immutable saved text behind Search and Bookmarks. */
     val readingId: String = "",
+    /** Current PDF page only. A bookmark captures this exact split, even after playback advances. */
+    val pdfChunks: List<app.readly.text.Chunk> = emptyList(),
     /** Imported document id when reading a saved PDF/image ("" otherwise). */
     val documentId: String = "",
     /** Current 1-based PDF page number (0 when not reading a PDF). */
