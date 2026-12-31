@@ -123,12 +123,14 @@ before playing it, so playback can take longer to start. The checks run
 on the device and leave the displayed text unchanged.
 
 For **Pokka · Ravi**, Readly builds a small reserve of approved audio before
-starting and after a gap. It plays as soon as the reserve fills or the last
-piece is ready. **Ravi playback buffer** controls the target and the maximum
-extra wait after audio first arrives (default 3000 ms, 0 for immediate
-playback). It applies on the next reading. The reserve uses the existing
-bounded audio queue. When the queue and the phone's output buffer both run
-dry, the player shows **Preparing more audio**.
+starting and after a gap. When the second sentence looks too short to cover
+preparing the third, Readly gives the engine a head start based on how long
+the first audio took to produce on this phone. The extra wait ends as soon
+as the next sentence has audio. **Ravi playback buffer** sets the target and
+the maximum extra wait after audio first arrives (default 3000 ms, 0 for
+immediate playback). It applies on the next reading. The reserve uses the
+existing bounded audio queue. When the queue and the phone's output buffer
+both run dry, the player shows **Preparing more audio**.
 
 **Pokka CPU worker limit** defaults to **Auto** for Ravi, Ravi Mini and Mana.
 At the first Pokka load in each app process, Readly checks which CPUs Android

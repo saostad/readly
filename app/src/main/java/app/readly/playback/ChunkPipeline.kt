@@ -40,9 +40,8 @@ interface AudioSink {
  * its `emit` callback as it finishes (Pocket streams per piece; sherpa engines emit
  * once at the end), and playback of a chunk starts with its first piece.
  *
- * With [reserveMs] enabled, playback waits for that much queued audio or at
- * most that much additional time, whichever comes first. This happens only
- * on startup and recovery, never at ordinary sentence boundaries.
+ * [reserveMs] targets a lead at startup and recovery and bounds the extra wait
+ * after audio first arrives. Ordinary sentence boundaries never wait for a reserve.
  *
  * Threading contract:
  * - [pause]/[resume] block and unblock the consumer only; the producer keeps filling
@@ -93,9 +92,12 @@ class ChunkPipeline(
     private val budgetLock = Object()
     private var budgetedSamples = 0L
     private var budgetedChunks = 0
+    private var lastAudioIndex = -1
     private val budgetSamples = BUDGET_SECONDS * sampleRate.toLong()
     private val reserveSamples = (reserveMs.toLong() * sampleRate / 1000).coerceIn(0, budgetSamples)
     private var producerDone = false
+    // Published to the consumer by the first queue.put, after any initial pause.
+    private var firstSynthesisStart = 0L
 
     private val stopped = AtomicBoolean(false)
     private val errorReported = AtomicBoolean(false)
@@ -195,6 +197,9 @@ class ChunkPipeline(
                     if (stopped.get()) return
                 }
                 try {
+                    if (index == startIndex && reserveSamples > 0 && index + 2 < chunks.size) {
+                        firstSynthesisStart = nanoTime()
+                    }
                     synth(index, isStopped) { piece -> emitPiece(index, piece) }
                 } catch (e: Throwable) {
                     if (e is InterruptedException && stopped.get()) {
@@ -245,6 +250,7 @@ class ChunkPipeline(
         synchronized(budgetLock) {
             if (stopped.get()) return
             budgetedSamples += samples.size
+            if (samples.isNotEmpty()) lastAudioIndex = index
             if (reserveSamples > 0 && budgetedSamples >= reserveSamples) budgetLock.notifyAll()
         }
         try {
@@ -259,14 +265,28 @@ class ChunkPipeline(
      * often fills the reserve at once. Never wait past the time limit, end of
      * input, or either producer cap, even for very short or silent chunks.
      */
-    private fun awaitReserve() {
+    private fun awaitReserve(initial: Boolean) {
         if (reserveSamples == 0L) return
-        val deadline = nanoTime() + TimeUnit.MILLISECONDS.toNanos(reserveMs.toLong())
+        val now = nanoTime()
+        val maxWait = TimeUnit.MILLISECONDS.toNanos(reserveMs.toLong())
+        val lookAhead = initial && startIndex + 2 < chunks.size
+        val headStart = minOf(maxWait, now - firstSynthesisStart)
         synchronized(budgetLock) {
-            while (!stopped.get() && !producerDone && budgetedSamples < reserveSamples &&
+            while (!stopped.get() && !producerDone && budgetedSamples < budgetSamples &&
                 budgetedChunks < MAX_AHEAD_CHUNKS
             ) {
-                val remaining = deadline - nanoTime()
+                // A short second sentence buys little time to prepare the third.
+                // Estimate its duration at the opening's pace, counting all PCM
+                // blocks of that sentence together. Wait at most one measured
+                // synthesis time, releasing when the next sentence has audio.
+                val wait = when {
+                    budgetedSamples < reserveSamples -> maxWait
+                    lookAhead && lastAudioIndex == startIndex &&
+                        budgetedSamples * chunks[startIndex + 1].text.length <
+                        reserveSamples * chunks[startIndex].text.length -> headStart
+                    else -> break
+                }
+                val remaining = wait - (nanoTime() - now)
                 if (remaining <= 0) break
                 TimeUnit.NANOSECONDS.timedWait(budgetLock, remaining)
             }
@@ -297,7 +317,7 @@ class ChunkPipeline(
                     continue
                 }
                 if (item === Finish) break
-                if (item is Piece && (!audioStarted || underrunFired)) awaitReserve()
+                if (item is Piece && (!audioStarted || underrunFired)) awaitReserve(!audioStarted)
                 if (!waitIfPaused()) return
                 when (item) {
                     is Piece -> {

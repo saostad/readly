@@ -47,6 +47,61 @@ class PlaybackReserveTest {
         assertTrue("Pipeline stalled", await(2, TimeUnit.SECONDS))
     }
 
+    @Test fun shortFollowUpGetsAHeadStartBoundedByThePhonesFirstSynthesis() {
+        checkOpening("tip", synthesisMs = 1200, expectedWaitMs = 1200)
+    }
+
+    @Test fun slowDeviceStillHonoursTheConfiguredWaitLimit() {
+        checkOpening("tip", synthesisMs = 5000, expectedWaitMs = 3000)
+    }
+
+    @Test fun longFollowUpPlaysImmediatelyWhenTheOpeningFillsTheReserve() {
+        checkOpening("another long sentence", synthesisMs = 1200, expectedWaitMs = 0)
+    }
+
+    private fun checkOpening(next: String, synthesisMs: Long, expectedWaitMs: Long) {
+        // Start in the middle of a reading. Deliver the entire opening in small
+        // PCM blocks before the consumer inspects its lead, just as Ravi does.
+        val openingReady = CountDownLatch(1)
+        val produced = TimeUnit.MILLISECONDS.toNanos(synthesisMs)
+        val expectedStart = produced + TimeUnit.MILLISECONDS.toNanos(expectedWaitMs)
+        val startedAt = AtomicLong(-1)
+        val p = ChunkPipeline(
+            chunks = listOf("before", "long opening", next, "next").map { Chunk(it, 0, it.length) },
+            startIndex = 1, sampleRate = 100, reserveMs = 3000, sink = sink,
+            nanoTime = {
+                when {
+                    clock.get() == 0L -> clock.getAndSet(produced)
+                    filling.count != 0L -> {
+                        openingReady.awaitSignal()
+                        filling.countDown()
+                        clock.get()
+                    }
+                    else -> clock.updateAndGet { if (it < expectedStart) expectedStart else it + produced }
+                }
+            },
+            synth = { i, _, emit ->
+                if (i == 1) {
+                    repeat(6) { emit(FloatArray(100) { 1f }) }
+                    openingReady.countDown()
+                } else {
+                    sink.firstWrite.awaitSignal()
+                    emit(FloatArray(100) { i.toFloat() })
+                }
+            },
+            onChunkStarted = { if (it == 1) startedAt.set(clock.get()) },
+            onFinished = { done.countDown() },
+            onError = { failure.set(it); done.countDown() },
+        )
+        try {
+            p.start()
+            done.awaitSignal()
+            assertNull(failure.get())
+            assertEquals(expectedStart, startedAt.get())
+            assertEquals(List(600) { 1f } + List(100) { 2f } + List(100) { 3f }, sink.output)
+        } finally { p.stop() }
+    }
+
     @Test fun shortFirstBurstBuildsALeadAndLongBurstStartsBeforeProducerFinishes() {
         val release = CountDownLatch(1)
         val input = FloatArray(300) { it.toFloat() }
