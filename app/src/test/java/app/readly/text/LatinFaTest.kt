@@ -9,10 +9,43 @@ import org.junit.Test
 class LatinFaTest {
 
     @Test
+    fun protectOnlyEnglishPhrasesInSpeech() {
+        for ((text, expected) in listOf(
+            "با Battery Life بخوان" to "با باتری\u00a0لایف بخوان",
+            "یک APIها و APIs" to "یک ای‌پی‌آی‌ها و ای‌پی‌آیز",
+            "Text-to-Speech" to "تِکْست\u00a0تُو\u00a0اِسپیچ",
+            "it، IT" to "اِت، آی‌تی",
+            "Wi‑Fi" to "وای‌فای",
+            "we’re" to "ویر",
+            "خانه\u00a0من" to "خانه من",
+            "AI، PDF" to "ای‌آی، پی‌دی‌اف",
+            "history" to "هِستِری",
+            "natural" to "نَچِرَل",
+        )) {
+            val result = SpokenText.forVoice(text, "fa", NormalizeOptions())
+            assertEquals(text, expected, result.text)
+            assertFalse(result.degraded)
+        }
+    }
+
+    @Test
+    fun useSoundsInsteadOfGuessingFromSilentLetters() {
+        for ((word, reading) in listOf(
+            "Queue" to "کیو", "island" to "آیلَند", "receipt" to "رِسیت",
+            "knee" to "نی", "enough" to "اِناف", "Wi-Fi" to "وای‌فای",
+            "Settings" to "سِتینگْز", "Life" to "لایف", "music" to "میوزیک",
+        )) {
+            val out = LatinFa.persianize(word)
+            assertEquals(word, reading, out.text)
+            assertTrue(word, out.approximated.isEmpty())
+        }
+    }
+
+    @Test
     fun handlesDomainAndFinancialNotation() {
         val cases = mapOf(
             "نرخ Prime و HELOC" to "نرخ پِرایم و هیلاک",
-            "J&F / Home Equity Loan" to "جی اَند اف یا هوم اِکوئیتی لُون",
+            "J&F / Home Equity Loan" to "جِی اَند اِف یا هوم اِکوئیتی لُون",
             "کد XAU، Q1" to "کد ایکس اِی یو، کیو وان",
             "@goldmarket_llc" to "اَت گُلد مارکت آندرلاین اِل اِل سی",
             "tools/demo-studio" to "تولز اِسلَش دِمو دَش استودیو",
@@ -77,9 +110,10 @@ class LatinFaTest {
         assertTrue(skipped.skipped)
 
         // A word-list word is not approximated; a rules word is, once.
-        val mixed = LatinFa.persianize("code cluster cluster")
-        assertEquals("کد کلاستر کلاستر", mixed.text)
-        assertEquals(listOf("cluster"), mixed.approximated)
+        val mixed = LatinFa.persianize("code clusternovax clusternovax")
+        val guess = LatinFa.spellByRules("clusternovax")
+        assertEquals("کد $guess $guess", mixed.text)
+        assertEquals(listOf("clusternovax"), mixed.approximated)
     }
 
     @Test

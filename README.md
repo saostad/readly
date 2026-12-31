@@ -122,6 +122,13 @@ vowels, or lower it to mark more word pairs. This setting accepts 80–99. Ravi 
 before playing it, so playback can take longer to start. The checks run
 on the device and leave the displayed text unchanged.
 
+Inside Persian sentences, English words are read in the selected Persian voice.
+The included pronunciation list and 124,075 offline [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690)
+entries supply Persian spellings based on English sounds. The pinned Dorna
+bundle includes the CMUdict copyright and license. Ravi and Ravi Mini keep
+English phrases together during ezafe prediction. The voice can retain a
+Persian accent. Complete English passages still follow the language settings.
+
 While reading, tap the speaker or speed, then **Change voice** to see voices
 for that text. Pause before trying another voice. The reading stays paused
 until you resume.

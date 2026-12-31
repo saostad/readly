@@ -45,7 +45,7 @@ class SpokenTextTest {
         val oldSink = NormalizerLog.warnSink
         NormalizerLog.warnSink = { warnings += it }
         try {
-            val result = SpokenText.forVoice("سلام cluster", "fa", NormalizeOptions())
+            val result = SpokenText.forVoice("سلام clusternovax", "fa", NormalizeOptions())
             assertTrue(result.degraded)
             assertEquals(SpokenNotice.APPROXIMATE_PERSIAN, result.notice)
         } finally {
@@ -54,7 +54,7 @@ class SpokenTextTest {
         assertEquals(1, warnings.size)
         assertTrue(warnings[0].contains("attempted=english_word_list"))
         assertTrue(warnings[0].contains("count=1"))
-        assertFalse("log must not contain user text", warnings[0].contains("cluster"))
+        assertFalse("log must not contain user text", warnings[0].contains("clusternovax"))
     }
 
     @Test

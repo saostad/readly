@@ -1,13 +1,14 @@
 package app.readly.text
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 /**
  * Latin words inside Persian text, converted to Persian spelling so the
  * Persian voice reads them instead of dropping them.
  *
  * Pure Kotlin: no I/O beyond the embedded word list, no model. The word
- * list is `latin_fa.tsv` next to the English lexicon in main resources;
- * words it does not cover are spelled with letter names or with
- * approximate spelling rules. Port of `src/latin_fa.rs` in smart-voices.
+ * list takes precedence over the indexed CMUdict readings in the pinned speech bundle. Port of `src/latin_fa.rs` in smart-voices.
  */
 
 /** Result of [LatinFa.persianize]. */
@@ -24,6 +25,36 @@ object LatinFa {
     private const val ZWNJ = '\u200C'
 
     private const val WORD_LIST_RESOURCE = "/app/readly/text/latin_fa.tsv"
+
+    // Absolute byte offsets followed by sorted ASCII-tab-UTF8 records.
+    // Keep a single byte array, without a separate String per entry.
+    private val readings by lazy {
+        val source = checkNotNull(LatinFa::class.java.getResourceAsStream("/app/readly/persian/english-fa.bin")) {
+            "Missing English pronunciations in Persian speech bundle"
+        }
+        ByteBuffer.wrap(source.use { it.readBytes() }).order(ByteOrder.LITTLE_ENDIAN)
+    }
+
+    private fun english(key: String): String? {
+        val data = readings
+        var low = 0
+        var high = data.getInt(0)
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            val start = data.getInt((mid + 1) * Int.SIZE_BYTES)
+            val end = data.getInt((mid + 2) * Int.SIZE_BYTES)
+            var i = 0
+            while (i < key.length && key[i].code == data[start + i].toInt()) i++
+            val found = data[start + i].toInt()
+            when {
+                i == key.length && found == '\t'.code ->
+                    return String(data.array(), start + i + 1, end - start - i - 1, Charsets.UTF_8)
+                i == key.length || key[i].code < found -> high = mid
+                else -> low = mid + 1
+            }
+        }
+        return null
+    }
 
     private fun loadRows(): List<List<String>> {
         val stream = LatinFa::class.java.getResourceAsStream(WORD_LIST_RESOURCE)
@@ -66,25 +97,25 @@ object LatinFa {
     fun phonemeOverrides(): Map<String, String> = phonemeOverridesCache
 
     private fun letterName(c: Char): String? = when (c.uppercaseChar()) {
-        'A' -> "ای"
+        'A' -> "اِی"
         'B' -> "بی"
         'C' -> "سی"
         'D' -> "دی"
         'E' -> "ای"
-        'F' -> "اف"
+        'F' -> "اِف"
         'G' -> "جی"
-        'H' -> "اچ"
+        'H' -> "اِیچ"
         'I' -> "آی"
-        'J' -> "جی"
+        'J' -> "جِی"
         'K' -> "کی"
-        'L' -> "ال"
-        'M' -> "ام"
-        'N' -> "ان"
+        'L' -> "اِل"
+        'M' -> "اِم"
+        'N' -> "اِن"
         'O' -> "او"
         'P' -> "پی"
         'Q' -> "کیو"
         'R' -> "آر"
-        'S' -> "اس"
+        'S' -> "اِس"
         'T' -> "تی"
         'U' -> "یو"
         'V' -> "وی"
@@ -150,12 +181,27 @@ object LatinFa {
     private fun convertPart(part: String): Pair<String, Boolean> {
         wordList()[part.lowercase()]?.let { return it to false }
         if (isLetterSpelled(part)) return spellLetters(part) to false
+        english(part.lowercase())?.let { return it to false }
         return spellByRules(part.lowercase()) to true
     }
 
     /** Convert one token, first match wins: the word list for the whole token, otherwise its parts joined with ZWNJ. */
     private fun convertToken(token: String, approximated: MutableList<String>): String {
+        if ('\'' in token) {
+            english(token.lowercase())?.let { return it }
+            val plain = token.replace("'", "")
+            wordList()[plain.lowercase()]?.let { return it }
+            if (token.endsWith("'s") && '\'' !in token.dropLast(2)) {
+                return convertToken(token.dropLast(2), approximated) + "ز"
+            }
+            return convertToken(plain, approximated)
+        }
+        if (token == "US") return "یو اِس"
+        if (token == "it" || token == "It") return "اِت"
         wordList()[token.lowercase()]?.let { return it }
+        if (token.endsWith('s') && token.length > 2 && token.dropLast(1).all { it in 'A'..'Z' }) {
+            return convertPart(token.dropLast(1)).first + "ز"
+        }
         val parts = splitParts(token)
         var usedRules = false
         val converted = parts.map { part ->
@@ -180,6 +226,7 @@ object LatinFa {
         return words.joinToString(" ")
     }
 
+    private val wifi = Regex("""(?i)\bwi[-‑‐]fi\b""")
     private val quarter = Regex("""\b[Qq]([1-4۱-۴١-٤])\b""")
     private val path = Regex("""[a-zA-Z][a-zA-Z0-9_-]*(?:/[a-zA-Z0-9_-]+)+""")
     private val versus = Regex("""\bvs\.?\s+""")
@@ -190,7 +237,7 @@ object LatinFa {
     private val day = Regex("""(?i)\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+([0-9]{1,2})(?:st|nd|rd|th)\b""")
 
     private fun notation(text: String): String {
-        val slugs = slug.replace(text) {
+        val slugs = slug.replace(wifi.replace(text, "WiFi")) {
             it.groupValues[1] + "اِسلَش " + it.groupValues[2].trim('/').replace("-", " دَش ") + " اِسلَش"
         }
         val dates = day.replace(route.replace(slugs, "آتلانتا تا فورت لاتِردِیل"), "$2 $1")
@@ -212,7 +259,12 @@ object LatinFa {
     }
 
     /** Convert Latin-letter words in [text] to Persian spelling. Everything else is copied as is. */
-    fun persianize(input: String): Persianized {
+    fun persianize(input: String): Persianized = convert(input, false)
+
+    /** Keep English phrases together through the Persian ezafe pass. */
+    internal fun forSpeech(input: String): Persianized = convert(input.replace('\u00a0', ' '), true)
+
+    private fun convert(input: String, speech: Boolean): Persianized {
         val text = if (input.any(::isAsciiAlphabetic)) notation(input) else input
         val result = StringBuilder(text.length)
         val approximated = mutableListOf<String>()
@@ -229,7 +281,7 @@ object LatinFa {
                     } else if ((c == '\'' || c == '\u2019') && token.isNotEmpty() &&
                         index + 1 < text.length && isAsciiAlphabetic(text[index + 1])
                     ) {
-                        // An apostrophe between two letters belongs to the token and is dropped.
+                        token.append('\'')
                         index++
                     } else {
                         break
@@ -239,6 +291,16 @@ object LatinFa {
                     text.startsWith(" دات ", index) || text.getOrNull(index) == '_'
                 val spoken = if (name) identifier(token.toString()) else null
                 result.append(spoken ?: convertToken(token.toString(), approximated))
+                if (speech) {
+                    var next = index
+                    while (next < text.length && (text[next] == ' ' || text[next] == '\t')) next++
+                    if (index < text.length && text[index] in "-‐‑") next++
+                    if (next > index && next < text.length && isAsciiAlphabetic(text[next])) {
+                        result.append('\u00a0')
+                        index = next
+                        continue
+                    }
+                }
                 if (index < text.length && isArabicScript(text[index]) && text[index].isLetter()) {
                     result.append(ZWNJ)
                 }

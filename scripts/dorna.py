@@ -9,7 +9,8 @@ import subprocess
 import tempfile
 import zipfile
 
-FILES = {"speech.json", "models.json", "marked.tsv", "phrases.tsv", "artists.tsv", "context.json", "libdorna.so"}
+FILES = {"speech.json", "models.json", "marked.tsv", "phrases.tsv", "artists.tsv", "context.json", "libdorna.so",
+         "english-fa.bin", "cmudict-LICENSE"}
 ROOT = Path(__file__).resolve().parents[1]
 
 

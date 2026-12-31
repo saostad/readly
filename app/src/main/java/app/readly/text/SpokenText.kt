@@ -35,7 +35,7 @@ object SpokenText {
     fun forVoice(chunkText: String, lang: String, options: NormalizeOptions): SpokenResult {
         if (lang == "fa") {
             return try {
-                val result = LatinFa.persianize(FaText.expand(chunkText))
+                val result = LatinFa.forSpeech(FaText.expand(chunkText))
                 if (result.approximated.isNotEmpty()) {
                     NormalizerLog.warn(
                         "fallback: true, attempted=english_word_list, " +
