@@ -132,7 +132,7 @@
     <string name="normalize_text_help">Says dates, money, units and codes the way a person would (English)</string>
     <string name="respell_names_label">Respell hard names</string>
     <string name="read_hidden_text_label">Read image descriptions</string>
-    <string name="read_hidden_text_help">Also reads picture descriptions (alt text) and text meant only for screen readers. Off reads just the text you see on the page.</string>
+    <string name="read_hidden_text_help">Include alt text, photo captions and screen reader text. Photo credits are skipped.</string>
     <string name="respell_names_help">Uses a built-in list for names and foreign words (English). Can hurt names a voice already says well.</string>
     <string name="date_day_first_label">Dates day first</string>
     <string name="date_day_first_help">Reads 09/10 as 9 October. A date like 14/03 in the same text decides on its own.</string>
@@ -145,6 +145,10 @@
     <string name="pokka_workers_help">Leave blank to match this phone or enter a lower limit (1–64). Changes apply after restarting Readly.</string>
     <string name="pokka_cpu_limited">CPU details unavailable. Readly is sizing the voice engine by core count.</string>
     <string name="ravi_buffer_label">Ravi playback buffer (ms)</string>
+    <string name="ravi_extra_label">Extra audio limit (s)</string>
+    <string name="ravi_extra_help">Ravi can prepare more audio during playback to cover slow sentences. 0–40 seconds, default 20. Set to 0 to disable.</string>
+    <string name="ravi_phrase_label">Ravi phrase length</string>
+    <string name="ravi_phrase_help">Split long sentences at natural breaks to steady the voice. 60–300 characters, default 120. Set to 0 to turn off.</string>
     <string name="ravi_buffer_help">0–10000, default 3000. A larger reserve can smooth gaps but may delay the start. Set to 0 for immediate playback.</string>
     <string name="ravi_expand">Pokka · Ravi tuning</string>
     <string name="ravi_collapse">Hide Ravi tuning</string>

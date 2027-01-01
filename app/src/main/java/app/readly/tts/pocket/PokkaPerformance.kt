@@ -8,6 +8,8 @@ import android.util.Log
 data class PokkaPerformance(
     val maxWorkers: Int = 0,
     val raviBufferMs: Int = 3000,
+    val raviPhraseChars: Int = 120,
+    val raviExtraSeconds: Int = 20,
 ) {
     companion object {
         // pokka-core's desired_workers clamps RAYON_NUM_THREADS to 64.
@@ -17,6 +19,10 @@ data class PokkaPerformance(
     fun validate() {
         require(maxWorkers in 0..NATIVE_MAX) { "Choose 1–$NATIVE_MAX workers or clear the limit for Auto." }
         require(raviBufferMs in 0..10000) { "Choose a Ravi buffer between 0 and 10000 ms." }
+        require(raviPhraseChars == 0 || raviPhraseChars in 60..300) {
+            "Choose 60–300 characters, or 0 to disable phrase splitting."
+        }
+        require(raviExtraSeconds in 0..40) { "Choose 0–40 seconds of extra Ravi audio." }
     }
 
     fun workers(available: Int, equivalentCores: Int = available): Int {

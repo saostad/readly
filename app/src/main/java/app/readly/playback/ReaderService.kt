@@ -254,6 +254,8 @@ class ReaderService : MediaBrowserService() {
         const val KEY_RAVI_VOICED = "raviVoiced"
         const val KEY_POKKA_WORKERS = "pokkaWorkers"
         const val KEY_RAVI_BUFFER_MS = "raviBufferMs"
+        const val KEY_RAVI_PHRASE_CHARS = "raviPhraseChars"
+        const val KEY_RAVI_EXTRA_SECONDS = "raviExtraSeconds"
         const val KEY_RAVI_ATTEMPTS = "raviAttempts"
         const val KEY_RAVI_MINI_TEMPERATURE = "raviMiniTemperature"
         const val KEY_RAVI_MINI_SEED = "raviMiniSeed"
@@ -3175,7 +3177,8 @@ class ReaderService : MediaBrowserService() {
         // No ensureForeground(): onStartCommand entered the foreground on the main
         // thread for this command already. A worker-side startForeground here could
         // throw ForegroundServiceStartNotAllowedException after a goIdle() detach.
-        val reserveMs = if (docPack.id == "pokka-ravi") pocketTuning(this).performance.raviBufferMs else 0
+        val ravi = if (docPack.id == "pokka-ravi") pocketTuning(this).performance else null
+        val reserveMs = ravi?.raviBufferMs ?: 0
         val incomplete = java.util.concurrent.ConcurrentSkipListSet<Int>()
         lateinit var mine: ChunkPipeline
         mine = ChunkPipeline(
@@ -3183,6 +3186,7 @@ class ReaderService : MediaBrowserService() {
             startIndex = startIndex,
             sampleRate = rate,
             reserveMs = reserveMs,
+            maxExtraSeconds = ravi?.raviExtraSeconds ?: 0,
             synth = { index, isStopped, emit ->
                 readSentence(
                     pdf = docTotalPages > 0,

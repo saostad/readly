@@ -27,7 +27,7 @@ class PocketTuningPrefsTest {
         assertEquals(5, policy.workers(6))
         assertEquals(3, policy.workers(4))
         assertEquals(1, policy.workers(1))
-        val changed = initial.copy(performance = PokkaPerformance(3, 0))
+        val changed = initial.copy(performance = PokkaPerformance(3, 0, 90, 10))
         assertEquals(3, changed.performance.workers(7))
         assertEquals(changed, PocketTuningPrefs.load(PocketTuningPrefs.values(changed)).tuning)
         assertEquals(initial.ravi, changed.ravi)
@@ -37,9 +37,12 @@ class PocketTuningPrefsTest {
         for ((key, value) in listOf(
             ReaderService.KEY_POKKA_WORKERS to -1, ReaderService.KEY_POKKA_WORKERS to 65,
             ReaderService.KEY_RAVI_BUFFER_MS to -1, ReaderService.KEY_RAVI_BUFFER_MS to 10001,
+            ReaderService.KEY_RAVI_PHRASE_CHARS to -1, ReaderService.KEY_RAVI_PHRASE_CHARS to 301,
+            ReaderService.KEY_RAVI_EXTRA_SECONDS to -1, ReaderService.KEY_RAVI_EXTRA_SECONDS to 41,
         )) {
             assertTrue(PocketTuningPrefs.load(mapOf(key to value)).invalidReason != null)
         }
+        assertNull(PocketTuningPrefs.load(mapOf(ReaderService.KEY_RAVI_PHRASE_CHARS to 0)).invalidReason)
     }
 
     @Test

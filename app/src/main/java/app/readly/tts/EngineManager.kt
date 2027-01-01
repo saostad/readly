@@ -15,6 +15,7 @@ import app.readly.playback.ReaderService
 import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTuningPrefs
 import app.readly.tts.pocket.PokkaCpu
+import app.readly.tts.pocket.RaviPhrasing
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -142,8 +143,17 @@ class EngineManager(appContext: Context) {
     ): Int {
         val begin = SystemClock.elapsedRealtime()
         val frames = runOnTtsThreadAndWait({
-            withEngine<Int>(packId, generated = { it > 0 }) {
-                it.stream(text, speakerId, speed, isStopped, lang, emit)
+            val tuning = ReaderService.pocketTuning(app)
+            withEngine<Int>(packId, tuning, generated = { it > 0 }) { engine ->
+                val phrases = if (packId == "pokka-ravi" && lang == "fa") {
+                    RaviPhrasing.split(text, tuning.performance.raviPhraseChars)
+                } else listOf(text)
+                var count = 0
+                for (phrase in phrases) {
+                    if (isStopped()) break
+                    count += engine.stream(phrase, speakerId, speed, isStopped, lang, emit)
+                }
+                count
             }
         }) ?: return 0
         if (!isStopped()) recordTiming(packId, begin, frames)
@@ -199,9 +209,9 @@ class EngineManager(appContext: Context) {
     /** Pool initialization can happen during loading or lazily on the first
      * utterance. A cancelled preload or empty utterance must not disarm the limit. */
     private fun <T> withEngine(
-        packId: String, generated: (T) -> Boolean = { false }, block: (SpeechEngine) -> T,
+        packId: String, tuning: PocketTuning = ReaderService.pocketTuning(app),
+        generated: (T) -> Boolean = { false }, block: (SpeechEngine) -> T,
     ): T {
-        val tuning = ReaderService.pocketTuning(app)
         if (pokkaPoolConfigured || VoiceCatalog.byId(packId)?.family != VoiceFamily.POKKA) {
             return block(engineFor(packId, tuning))
         }

@@ -54,6 +54,34 @@ class ArticleFetcherTest {
     }
 
     @Test
+    fun articleImageMetadataIsRemovedBeforeReadabilityCanFlattenIt() {
+        val url = "https://example.com/persian/articles/news"
+        val html = """<html lang="fa"><body><article>
+            <h1>چند خبر فناوری</h1>
+            <p>شرکت OpenAI خبر جدیدی منتشر کرد. داستان Xbox هم ادامه دارد.</p>
+            <figure><div><img src="photo.jpg" alt="عکس روی جلد">
+              <p class="Text_text Copyright_copyright__abcd"><span class="VisuallyHiddenText_abc">منبع تصویر، </span>
+              <span lang="en-GB">Bloomberg via Getty Images</span></p></div>
+              <figcaption><span>توضیح زیر عکس</span></figcaption></figure>
+            <div data-testid="read-time">زمان مطالعه: ۷ دقیقه</div>
+            <section data-testid="byline"><span class="ArticleContributor_jobRole__abc">خبرنگار فناوری</span>
+            <time>۱ ژانویه ۲۰۲۷</time></section>
+            <p>این گزارش درباره فناوری و آینده محصولات جدید است.</p>
+            </article></body></html>"""
+        val fetcher = fetcherFor(mapOf(htmlPage(url, html.toByteArray())))
+        for (doc in listOf(fetcher.fetch(url), fetcher.extractRenderedHtml(html, url))) {
+            val clean = TextSanitizer.sanitize(doc.text, SourceFormat.HTML)
+            assertTrue(clean.contains("شرکت OpenAI"))
+            assertTrue(clean.contains("داستان Xbox"))
+            assertFalse(clean.contains("Getty Images"))
+            assertFalse(clean.contains("توضیح زیر عکس"))
+            assertFalse(clean.contains("زمان مطالعه"))
+            assertFalse(clean.contains("خبرنگار فناوری"))
+            assertTrue(clean.contains("۱ ژانویه ۲۰۲۷"))
+        }
+    }
+
+    @Test
     fun fetch_newsArticle_extractsArticleWithoutClutter() {
         val url = "https://example.com/riverside-park"
         val fetcher = fetcherFor(mapOf(htmlPage(url, resource("article-news.html"))))

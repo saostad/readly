@@ -5,6 +5,8 @@ import app.readly.tts.pocket.dornaFailure
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -195,6 +197,48 @@ class ChunkPipelineTest {
         } finally {
             sink.releaseFirstWrite.countDown()
             pipeline.stop()
+        }
+    }
+
+    @Test
+    fun slowSynthesisAddsOneBoundedLeadWithoutDelayingTheFirstWrite() {
+        // Each take produces five seconds. With output held still, the queue
+        // should reach the base 20 s plus one synthesis, never their sum.
+        for ((cost, extra, expected) in listOf(Triple(5, 20, 5), Triple(20, 10, 6), Triple(30, 0, 4))) {
+            val sink = FakeSink().apply { blockFirstWrite = true }
+            val calls = Collections.synchronizedList(mutableListOf<Int>())
+            val producer = AtomicReference<Thread>()
+            val failure = AtomicReference<Throwable>()
+            val started = CountDownLatch(1)
+            val finished = CountDownLatch(1)
+            val clock = AtomicLong()
+            val pipeline = ChunkPipeline(
+                chunks = chunks(10), startIndex = 0, sampleRate = SAMPLE_RATE,
+                maxExtraSeconds = extra, nanoTime = clock::get, sink = sink,
+                synth = { index, _, emit ->
+                    producer.set(Thread.currentThread())
+                    calls.add(index)
+                    clock.addAndGet(TimeUnit.SECONDS.toNanos(cost.toLong()))
+                    emit(samples(5 * SAMPLE_RATE))
+                },
+                onChunkStarted = { started.countDown() }, onFinished = { finished.countDown() },
+                onError = { failure.set(it); finished.countDown() },
+            )
+            try {
+                pipeline.start()
+                assertTrue(started.await(TIMEOUT_S, TimeUnit.SECONDS))
+                waitFor("producer should park at the duration limit") {
+                    producer.get().state == Thread.State.WAITING || calls.size > expected
+                }
+                assertEquals((0 until expected).toList(), calls)
+                sink.releaseFirstWrite.countDown()
+                assertTrue(finished.await(TIMEOUT_S, TimeUnit.SECONDS))
+                assertEquals(null, failure.get())
+                assertEquals(50 * SAMPLE_RATE, sink.totalSamples())
+            } finally {
+                sink.releaseFirstWrite.countDown()
+                pipeline.stop()
+            }
         }
     }
 

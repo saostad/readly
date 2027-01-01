@@ -67,6 +67,7 @@ class ChunkPipeline(
     private val reserveMs: Int = 0,
     private val onRefilled: () -> Unit = {},
     private val nanoTime: () -> Long = System::nanoTime,
+    private val maxExtraSeconds: Int = 0,
 ) {
     /** One partial piece of a chunk's audio, played in arrival order. */
     private data class Piece(val index: Int, val samples: FloatArray)
@@ -84,16 +85,16 @@ class ChunkPipeline(
     /**
      * Duration budget for synthesized-but-not-yet-played audio (queued chunks plus the
      * rest of the chunk being written), counted in samples. The producer synthesizes
-     * while [budgetedSamples] is under 20 s of audio and fewer than 12 chunks are
-     * ahead; the consumer gives budget back slice by slice as it writes.
-     * Memory: 20 s of 24 kHz float mono is about 1.9 MB (20 * 24000 * 4), plus at most
-     * one overshooting chunk, which is fine.
+     * while [budgetedSamples] is under the duration limit and fewer than 12 chunks
+     * are ahead. The consumer gives budget back slice by slice as it writes.
+     * At 24 kHz mono each 20 s costs 1.92 MB, plus at most one overshooting chunk.
      */
     private val budgetLock = Object()
     private var budgetedSamples = 0L
     private var budgetedChunks = 0
     private var lastAudioIndex = -1
-    private val budgetSamples = BUDGET_SECONDS * sampleRate.toLong()
+    private val baseSamples = BUDGET_SECONDS * sampleRate.toLong()
+    private var budgetSamples = baseSamples
     private val reserveSamples = (reserveMs.toLong() * sampleRate / 1000).coerceIn(0, budgetSamples)
     private var producerDone = false
     // Published to the consumer by the first queue.put, after any initial pause.
@@ -196,10 +197,10 @@ class ChunkPipeline(
                     }
                     if (stopped.get()) return
                 }
+                val measureOpening = index == startIndex && reserveSamples > 0 && index + 2 < chunks.size
+                val start = if (maxExtraSeconds > 0 || measureOpening) nanoTime() else 0L
+                if (measureOpening) firstSynthesisStart = start
                 try {
-                    if (index == startIndex && reserveSamples > 0 && index + 2 < chunks.size) {
-                        firstSynthesisStart = nanoTime()
-                    }
                     synth(index, isStopped) { piece -> emitPiece(index, piece) }
                 } catch (e: Throwable) {
                     if (e is InterruptedException && stopped.get()) {
@@ -212,6 +213,15 @@ class ChunkPipeline(
                 if (stopped.get()) return
                 synchronized(budgetLock) {
                     if (stopped.get()) return
+                    // A reviewed take can take longer than the original queue.
+                    // Allow the producer to bank one slow synthesis during this
+                    // reading. Never count waits for queue space or raise the
+                    // startup/refill target, and keep the chunk cap in force.
+                    if (maxExtraSeconds > 0) {
+                        val elapsed = (nanoTime() - start).coerceIn(0L, TimeUnit.SECONDS.toNanos(maxExtraSeconds.toLong()))
+                        val extra = TimeUnit.NANOSECONDS.toMillis(elapsed) * sampleRate / 1000
+                        budgetSamples = maxOf(budgetSamples, baseSamples + extra)
+                    }
                     budgetedChunks += 1
                     if (budgetedChunks == MAX_AHEAD_CHUNKS) budgetLock.notifyAll()
                 }
@@ -241,8 +251,7 @@ class ChunkPipeline(
 
     /**
      * Queues one partial piece of chunk [index], accounting its samples against the
-     * duration budget (the 20 s cap still holds plus at most one overshooting chunk,
-     * as before). Pieces arriving after [stop] are dropped: a stopped synth can still
+     * duration budget. Pieces arriving after [stop] are dropped: a stopped synth can still
      * emit from another thread (Pocket's `onChunk` runs on `readly-tts`).
      */
     private fun emitPiece(index: Int, samples: FloatArray) {

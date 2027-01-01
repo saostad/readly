@@ -411,6 +411,14 @@ class SettingsActivity : Activity() {
                 false, { it.performance.raviBufferMs.toString() }) { t, s ->
                 s.toIntOrNull()?.let { t.copy(performance = t.performance.copy(raviBufferMs = it)) }
             },
+            Field(ReaderService.KEY_RAVI_EXTRA_SECONDS, R.string.ravi_extra_label, R.string.ravi_extra_help,
+                false, { it.performance.raviExtraSeconds.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(performance = t.performance.copy(raviExtraSeconds = it)) }
+            },
+            Field(ReaderService.KEY_RAVI_PHRASE_CHARS, R.string.ravi_phrase_label, R.string.ravi_phrase_help,
+                false, { it.performance.raviPhraseChars.toString() }) { t, s ->
+                s.toIntOrNull()?.let { t.copy(performance = t.performance.copy(raviPhraseChars = it)) }
+            },
             Field(ReaderService.KEY_RAVI_EZAFE_CONFIDENCE, R.string.ravi_ezafe_label, R.string.ravi_ezafe_help,
                 false, { it.ravi.ezafeConfidence.toString() }) { t, s ->
                 s.toIntOrNull()?.let { t.copy(ravi = t.ravi.copy(ezafeConfidence = it)) }

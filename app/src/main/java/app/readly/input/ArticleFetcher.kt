@@ -475,8 +475,7 @@ class ArticleFetcher(
      * headings it keeps as plain text) can only be stripped here.
      */
     private fun stripNonProse(doc: org.jsoup.nodes.Document) {
-        doc.select(TextSanitizer.NON_PROSE_SELECTORS).remove()
-        if (!readHiddenText) doc.select(TextSanitizer.SCREEN_READER_ONLY_SELECTORS).remove()
+        TextSanitizer.stripHtmlMetadata(doc, readHiddenText)
         doc.body()?.select("h1, h2, h3, h4, h5, h6")
             ?.filter(::isTailSectionHeading)
             ?.forEach(::removeSection)

@@ -1,6 +1,7 @@
 package app.readly.text
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -375,6 +376,27 @@ class TextSanitizerTest {
         )
         assertEquals("", TextSanitizer.forSystemTts("🎉🔥"))
         assertEquals("plain text", TextSanitizer.forSystemTts("  plain text  "))
+    }
+
+    @Test
+    fun photoCreditsAreMetadataButReferencesInProseAndNonPhotoFiguresStay() {
+        val html = """<p>Getty Images released a statement.</p>
+            <figure><img src="news.jpg" alt="A red balloon"><p class="Copyright_copyright__123">Xbox</p>
+            <figcaption>A picture caption.</figcaption></figure>
+            <span class="photo-credit">Photo by Alicia</span>
+            <figure><blockquote>Actual quote.</blockquote><figcaption>Quoted author</figcaption></figure>
+            <figure><pre>code()</pre></figure>"""
+        for (descriptions in listOf(false, true)) {
+            val text = TextSanitizer.sanitize(html, SourceFormat.HTML, descriptions)
+            assertFalse(text.contains("Xbox"))
+            assertFalse(text.contains("Photo by Alicia"))
+            assertTrue(text.contains("Getty Images released a statement."))
+            assertTrue(text.contains("Actual quote."))
+            assertTrue(text.contains("Quoted author"))
+            assertTrue(text.contains("code()"))
+            assertEquals(descriptions, text.contains("A picture caption."))
+            assertEquals(descriptions, text.contains("A red balloon"))
+        }
     }
 
     @Test

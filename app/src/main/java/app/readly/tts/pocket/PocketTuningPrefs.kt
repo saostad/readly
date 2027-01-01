@@ -25,6 +25,8 @@ object PocketTuningPrefs {
             performance = PokkaPerformance(
                 maxWorkers = intValue(values, ReaderService.KEY_POKKA_WORKERS, defaults.performance.maxWorkers),
                 raviBufferMs = intValue(values, ReaderService.KEY_RAVI_BUFFER_MS, defaults.performance.raviBufferMs),
+                raviPhraseChars = intValue(values, ReaderService.KEY_RAVI_PHRASE_CHARS, defaults.performance.raviPhraseChars),
+                raviExtraSeconds = intValue(values, ReaderService.KEY_RAVI_EXTRA_SECONDS, defaults.performance.raviExtraSeconds),
             ),
             mini = RaviMiniTuning(
                 temperature = floatValue(values, ReaderService.KEY_RAVI_MINI_TEMPERATURE, defaults.mini.temperature),
@@ -69,6 +71,8 @@ object PocketTuningPrefs {
     fun values(tuning: PocketTuning): Map<String, Any> = mapOf(
         ReaderService.KEY_POKKA_WORKERS to tuning.performance.maxWorkers,
         ReaderService.KEY_RAVI_BUFFER_MS to tuning.performance.raviBufferMs,
+        ReaderService.KEY_RAVI_PHRASE_CHARS to tuning.performance.raviPhraseChars,
+        ReaderService.KEY_RAVI_EXTRA_SECONDS to tuning.performance.raviExtraSeconds,
         ReaderService.KEY_RAVI_EZAFE_CONFIDENCE to tuning.ravi.ezafeConfidence,
         ReaderService.KEY_RAVI_ADVICE_PAUSE_MS to tuning.ravi.advicePauseMs,
         ReaderService.KEY_RAVI_PITCH_HZ to tuning.ravi.pitchHz,

@@ -22,9 +22,8 @@ enum class SourceFormat {
 object TextSanitizer {
 
     /**
-     * [readHiddenText] off (the default) keeps only what a reader sees on the page:
-     * image descriptions (alt text) and screen-reader-only text are dropped. On, images
-     * with a description are read as that description and screen-reader text stays.
+     * [readHiddenText] includes image descriptions, photo captions and screen-reader
+     * text. Marked photo credits are metadata in either mode.
      */
     fun sanitize(input: String, format: SourceFormat, readHiddenText: Boolean = false): String {
         // The only English wording this cleaner inserts is the code-block
@@ -486,17 +485,34 @@ object TextSanitizer {
      * which strips it before Readability runs (Readability4J drops `class`
      * attributes from its output, so these selectors can't match afterwards).
      */
-    internal const val NON_PROSE_SELECTORS =
+    private const val NON_PROSE_SELECTORS =
         "sup.reference, .mw-ref, ol.references, .references, .reflist, " +
-            ".mw-references-wrap, .mw-editsection, .navbox, .hatnote, .noprint"
+            ".mw-references-wrap, .mw-editsection, .navbox, .hatnote, .noprint, " +
+            "[data-testid=read-time], [data-testid=byline] [class*=ArticleContributor_jobRole], " +
+            ".photo-credit, .image-credit, .photoCredit, .imageCredit, " +
+            "[data-testid=photo-credit], [data-testid=image-credit], [itemprop=creditText], " +
+            "figure [class*=copyright], figure .credit, figure [itemprop=copyrightHolder]"
     /**
      * Text that is in the page for screen readers only and never shown (the common
      * "visually hidden" classes). Shared with `ArticleFetcher`, which strips it before
      * Readability drops the classes. Only removed when hidden text is off.
      */
-    internal const val SCREEN_READER_ONLY_SELECTORS =
+    private const val SCREEN_READER_ONLY_SELECTORS =
         "[class*=sr-only], [class*=visually-hidden], [class*=visuallyhidden], " +
             "[class*=screen-reader], [class*=screenreader], .element-invisible, .assistive-text"
+
+    /** Filter by markup before extraction flattens credits into ordinary paragraphs.
+     * A wire service or product name can also be genuine article text. */
+    internal fun stripHtmlMetadata(doc: Element, readHiddenText: Boolean) {
+        doc.select(NON_PROSE_SELECTORS).remove()
+        if (readHiddenText) return
+        doc.select(SCREEN_READER_ONLY_SELECTORS + ", .image-caption, .photo-caption, [data-testid=caption-paragraph]").remove()
+        for (figure in doc.select("figure")) {
+            if (figure.selectFirst("img, picture, [role=img]") == null) continue
+            // A figure can also be a quotation, a table or a code listing.
+            if (figure.selectFirst("blockquote, table, pre, code, ol, ul") == null) figure.remove()
+        }
+    }
 
     /** Markdown images (`![description](src)`), dropped whole when hidden text is off. */
     private fun dropMarkdownImages(text: String): String = image.replace(text, "")
@@ -507,8 +523,7 @@ object TextSanitizer {
     private fun htmlParagraphs(input: String, readHiddenText: Boolean, persian: Boolean): List<Para> {
         val doc = Jsoup.parse(input)
         doc.select(HTML_REMOVE).remove()
-        doc.select(NON_PROSE_SELECTORS).remove()
-        if (!readHiddenText) doc.select(SCREEN_READER_ONLY_SELECTORS).remove()
+        stripHtmlMetadata(doc, readHiddenText)
         doc.select("sup").forEach { sup ->
             if (bracketRef.containsMatchIn(sup.text())) sup.remove()
         }
@@ -523,7 +538,6 @@ object TextSanitizer {
                 link.remove()
             }
         }
-        doc.select("figure > img").remove()
         doc.select("img").forEach { img ->
             val alt = img.attr("alt")
             if (readHiddenText && alt.isNotBlank()) img.replaceWith(TextNode(" $alt ")) else img.remove()

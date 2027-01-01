@@ -122,15 +122,26 @@ vowels, or lower it to mark more word pairs. This setting accepts 80–99. Ravi 
 before playing it, so playback can take longer to start. The checks run
 on the device and leave the displayed text unchanged.
 
+**Ravi phrase length** controls when full Ravi looks for a natural break in a
+long Persian sentence (default 120 characters, 60–300, or 0 to disable).
+Each phrase is checked separately and can start playing while the next is
+prepared. This helps keep the voice steady. If there is no suitable break,
+the sentence stays together. Highlighting and bookmarks use the original
+sentence boundaries.
+
 For **Pokka · Ravi**, Readly builds a small reserve of approved audio before
 starting and after a gap. When the second sentence looks too short to cover
 preparing the third, Readly gives the engine a head start based on how long
 the first audio took to produce on this phone. The extra wait ends as soon
 as the next sentence has audio. **Ravi playback buffer** sets the target and
 the maximum extra wait after audio first arrives (default 3000 ms, 0 for
-immediate playback). It applies on the next reading. The reserve uses the
-existing bounded audio queue. When the queue and the phone's output buffer
-both run dry, the player shows **Preparing more audio**.
+immediate playback). It applies on the next reading. During playback, the
+queue can grow beyond its usual 20 seconds by the time needed to generate
+the slowest sentence so far. **Extra audio limit** caps that increase at
+20 seconds by default (about 1.9 MB at 24 kHz). Set it to 0 to keep the
+usual queue size. The producer still stops starting new sentences at 12
+queued sentences, and startup never waits for the extra audio. When the queue
+and the phone's output buffer both run dry, the player shows **Preparing more audio**.
 
 **Pokka CPU worker limit** defaults to **Auto** for Ravi, Ravi Mini and Mana.
 At the first Pokka load in each app process, Readly checks which CPUs Android
@@ -161,9 +172,10 @@ experimental English voice that is about 3.5× faster than real time on a Pixel
 Before anything is spoken, Readly cleans it up: Markdown and HTML formatting,
 links and bare URLs, footnotes, tables (read as comma-separated cells), code
 blocks (replaced with "Code block skipped.") and emoji are removed, so only
-readable prose reaches the voice. Readly reads only the text you'd see on the
-page: picture descriptions (alt text) and text meant only for screen readers
-are skipped unless you turn on **Read image descriptions** in **Voice & speed**. Shared links open as extracted articles; if
+readable prose reaches the voice. Readly skips marked photo credits and
+reading-time labels when extracting web articles. **Read image descriptions**
+also includes alt text, photo captions and screen reader text when enabled.
+Previously saved readings retain their original text. Shared links open as extracted articles; if
 no main article is found, Readly says so and reads the whole page instead.
 
 English text is then read the way a person says it, on every English voice:
