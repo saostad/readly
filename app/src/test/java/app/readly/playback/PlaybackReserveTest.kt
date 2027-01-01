@@ -59,16 +59,39 @@ class PlaybackReserveTest {
         checkOpening("another long sentence", synthesisMs = 1200, expectedWaitMs = 0)
     }
 
-    private fun checkOpening(next: String, synthesisMs: Long, expectedWaitMs: Long) {
-        // Start in the middle of a reading. Deliver the entire opening in small
-        // PCM blocks before the consumer inspects its lead, just as Ravi does.
+    @Test fun freshOpeningPlaysBeforeTheShortSecondSentenceWhenThereIsEnoughAudio() {
+        checkFreshOpening(synthesisMs = 2353, expectedDelayMs = 0)
+    }
+
+    @Test fun slowerOpeningWaitsOnlyForTheEstimatedShortfall() {
+        // 5.5 s for 55 characters predicts 6.2 s for the next 24 + 38.
+        // The first 5.25 s of reviewed audio already covers most of that.
+        checkFreshOpening(synthesisMs = 5500, expectedDelayMs = 950)
+    }
+
+    @Test fun freshOpeningNeverExceedsTheConfiguredMaximumWait() {
+        checkFreshOpening(synthesisMs = 9000, expectedDelayMs = 3000)
+    }
+
+    private fun checkFreshOpening(synthesisMs: Long, expectedDelayMs: Long) {
+        checkOpening("م".repeat(24), synthesisMs, expectedDelayMs,
+            first = "م".repeat(55), third = "م".repeat(38), samples = 525, start = 0)
+    }
+
+    private fun checkOpening(
+        next: String, synthesisMs: Long, expectedWaitMs: Long,
+        first: String = "long opening", third: String = "next", samples: Int = 600, start: Int = 1,
+    ) {
+        // Deliver the opening in small PCM blocks before the consumer
+        // inspects its lead, just as Ravi does.
+        val text = List(start) { "before" } + listOf(first, next, third)
         val openingReady = CountDownLatch(1)
         val produced = TimeUnit.MILLISECONDS.toNanos(synthesisMs)
         val expectedStart = produced + TimeUnit.MILLISECONDS.toNanos(expectedWaitMs)
         val startedAt = AtomicLong(-1)
         val p = ChunkPipeline(
-            chunks = listOf("before", "long opening", next, "next").map { Chunk(it, 0, it.length) },
-            startIndex = 1, sampleRate = 100, reserveMs = 3000, sink = sink,
+            chunks = text.map { Chunk(it, 0, it.length) },
+            startIndex = start, sampleRate = 100, reserveMs = 3000, sink = sink,
             nanoTime = {
                 when {
                     clock.get() == 0L -> clock.getAndSet(produced)
@@ -81,15 +104,17 @@ class PlaybackReserveTest {
                 }
             },
             synth = { i, _, emit ->
-                if (i == 1) {
-                    repeat(6) { emit(FloatArray(100) { 1f }) }
+                if (i == start) {
+                    for (offset in 0 until samples step 100) {
+                        emit(FloatArray(minOf(100, samples - offset)) { 1f })
+                    }
                     openingReady.countDown()
                 } else {
                     sink.firstWrite.awaitSignal()
-                    emit(FloatArray(100) { i.toFloat() })
+                    emit(FloatArray(100) { (i - start + 1).toFloat() })
                 }
             },
-            onChunkStarted = { if (it == 1) startedAt.set(clock.get()) },
+            onChunkStarted = { if (it == start) startedAt.set(clock.get()) },
             onFinished = { done.countDown() },
             onError = { failure.set(it); done.countDown() },
         )
@@ -98,7 +123,7 @@ class PlaybackReserveTest {
             done.awaitSignal()
             assertNull(failure.get())
             assertEquals(expectedStart, startedAt.get())
-            assertEquals(List(600) { 1f } + List(100) { 2f } + List(100) { 3f }, sink.output)
+            assertEquals(List(samples) { 1f } + List(100) { 2f } + List(100) { 3f }, sink.output)
         } finally { p.stop() }
     }
 

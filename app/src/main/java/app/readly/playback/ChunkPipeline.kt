@@ -270,6 +270,23 @@ class ChunkPipeline(
     }
 
     /**
+     * The second sentence is short. At the beginning, estimate how long the
+     * next two sentences will take at this phone's measured synthesis rate.
+     * Give credit for every queued frame, including multiple blocks from
+     * one approved take. Keep the full safety margin when resuming mid-text.
+     */
+    private fun openingWaitNanos(elapsed: Long, maxWait: Long): Long {
+        val limit = elapsed.coerceIn(0L, maxWait)
+        if (startIndex != 0) return limit
+        val firstChars = chunks.first().text.length
+        if (firstChars == 0) return limit
+        val upcomingChars = chunks[1].text.length.toLong() + chunks[2].text.length
+        val predicted = elapsed.toDouble() * upcomingChars / firstChars
+        val queued = TimeUnit.SECONDS.toNanos(budgetedSamples) / sampleRate
+        return (predicted.toLong() - queued).coerceIn(0L, limit)
+    }
+
+    /**
      * Build a lead at startup and after real starvation. The first reviewed take
      * often fills the reserve at once. Never wait past the time limit, end of
      * input, or either producer cap, even for very short or silent chunks.
@@ -279,22 +296,21 @@ class ChunkPipeline(
         val now = nanoTime()
         val maxWait = TimeUnit.MILLISECONDS.toNanos(reserveMs.toLong())
         val lookAhead = initial && startIndex + 2 < chunks.size
-        val headStart = minOf(maxWait, now - firstSynthesisStart)
         synchronized(budgetLock) {
             while (!stopped.get() && !producerDone && budgetedSamples < budgetSamples &&
                 budgetedChunks < MAX_AHEAD_CHUNKS
             ) {
-                // A short second sentence buys little time to prepare the third.
-                // Estimate its duration at the opening's pace, counting all PCM
-                // blocks of that sentence together. Wait at most one measured
-                // synthesis time, releasing when the next sentence has audio.
+                // The normal reserve still applies to a short first sentence
+                // and to recovery. Extra protection ends with the next audio.
                 val wait = when {
                     budgetedSamples < reserveSamples -> maxWait
                     lookAhead && lastAudioIndex == startIndex &&
                         budgetedSamples * chunks[startIndex + 1].text.length <
-                        reserveSamples * chunks[startIndex].text.length -> headStart
+                        reserveSamples * chunks[startIndex].text.length ->
+                        openingWaitNanos(now - firstSynthesisStart, maxWait)
                     else -> break
                 }
+                if (wait == 0L) break
                 val remaining = wait - (nanoTime() - now)
                 if (remaining <= 0) break
                 TimeUnit.NANOSECONDS.timedWait(budgetLock, remaining)

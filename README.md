@@ -130,10 +130,12 @@ the sentence stays together. Highlighting and bookmarks use the original
 sentence boundaries.
 
 For **Pokka · Ravi**, Readly builds a small reserve of approved audio before
-starting and after a gap. When the second sentence looks too short to cover
-preparing the third, Readly gives the engine a head start based on how long
-the first audio took to produce on this phone. The extra wait ends as soon
-as the next sentence has audio. **Ravi playback buffer** sets the target and
+starting and after a gap. At the start of a reading, a short second sentence
+can trigger an extra check. Readly estimates how long the next two sentences
+will take to generate on this phone. If the opening already covers that time,
+playback starts immediately. Otherwise it waits only for the estimated shortfall.
+Resuming mid-text keeps the more conservative head start. Either wait ends
+when the next sentence has audio. **Ravi playback buffer** sets the target and
 the maximum extra wait after audio first arrives (default 3000 ms, 0 for
 immediate playback). It applies on the next reading. During playback, the
 queue can grow beyond its usual 20 seconds by the time needed to generate
