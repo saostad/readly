@@ -15,7 +15,6 @@ import app.readly.playback.ReaderService
 import app.readly.tts.pocket.PocketTuning
 import app.readly.tts.pocket.PocketTuningPrefs
 import app.readly.tts.pocket.PokkaCpu
-import app.readly.tts.pocket.RaviPhrasing
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -145,15 +144,8 @@ class EngineManager(appContext: Context) {
         val frames = runOnTtsThreadAndWait({
             val tuning = ReaderService.pocketTuning(app)
             withEngine<Int>(packId, tuning, generated = { it > 0 }) { engine ->
-                val phrases = if (packId == "pokka-ravi" && lang == "fa") {
-                    RaviPhrasing.split(text, tuning.performance.raviPhraseChars)
-                } else listOf(text)
-                var count = 0
-                for (phrase in phrases) {
-                    if (isStopped()) break
-                    count += engine.stream(phrase, speakerId, speed, isStopped, lang, emit)
-                }
-                count
+                // The shared Ravi engine splits and reviews each phrase before emitting it.
+                if (isStopped()) 0 else engine.stream(text, speakerId, speed, isStopped, lang, emit)
             }
         }) ?: return 0
         if (!isStopped()) recordTiming(packId, begin, frames)

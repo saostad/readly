@@ -112,7 +112,8 @@ object PocketTuningPrefs {
             VoiceFamily.TINY_AVA -> mixChanged
             VoiceFamily.POKKA -> when (packId) {
                 "pokka-ravi-mini" -> built.mini != current.mini || built.ravi != current.ravi || mixChanged
-                "pokka-ravi" -> built.ravi != current.ravi || mixChanged
+                "pokka-ravi" -> built.ravi != current.ravi || mixChanged ||
+                    built.performance.raviPhraseChars != current.performance.raviPhraseChars
                 else -> false
             }
             else -> false

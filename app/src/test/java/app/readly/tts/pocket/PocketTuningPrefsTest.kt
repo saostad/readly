@@ -32,7 +32,10 @@ class PocketTuningPrefsTest {
         assertEquals(changed, PocketTuningPrefs.load(PocketTuningPrefs.values(changed)).tuning)
         assertEquals(initial.ravi, changed.ravi)
         assertEquals(initial.mini, changed.mini)
-        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, changed, "pokka-ravi"))
+        val queuesOnly = changed.copy(performance = changed.performance.copy(raviPhraseChars = policy.raviPhraseChars))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, queuesOnly, "pokka-ravi"))
+        assertTrue(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, changed, "pokka-ravi"))
+        assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POKKA, initial, changed, "pokka-ravi-mini"))
         assertFalse(PocketTuningPrefs.rebuildNeeded(VoiceFamily.POCKET, initial, changed))
         for ((key, value) in listOf(
             ReaderService.KEY_POKKA_WORKERS to -1, ReaderService.KEY_POKKA_WORKERS to 65,

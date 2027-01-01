@@ -22,6 +22,7 @@ class DornaEngineTest {
                 assertEquals(94, options.getInt("ravi_ezafe_confidence"))
                 assertEquals(180, options.getInt("ravi_pitch_hz"))
                 assertEquals(3, options.getInt("ravi_attempts"))
+                assertEquals(90, options.getInt("ravi_phrase_chars"))
                 assertEquals(2177, options.getInt("ravi_mini_seed"))
                 assertEquals(0.32, options.getDouble("ravi_mini_temperature"), 0.00001)
                 assertEquals(1, options.getInt("ravi_mini_stride"))
@@ -47,7 +48,8 @@ class DornaEngineTest {
                 return 0
             }
         }
-        DornaEngine(File("model.safetensors"), VoiceFamily.POKKA, PocketTuning(), { throw it }, api,
+        DornaEngine(File("model.safetensors"), VoiceFamily.POKKA,
+            PocketTuning(performance = PokkaPerformance(raviPhraseChars = 90)), { throw it }, api,
             { "profile" }, "revision").use { engine ->
             val chunks = mutableListOf<Float>()
             val pcm = engine.synthesize("سلام", 1f, { false }) { chunks.add(it.single()) }
